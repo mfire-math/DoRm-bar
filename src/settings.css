@@ -1,0 +1,33 @@
+:root { --bg: #ffffff; --fg: #1d1f23; --muted: #6b7280; --line: #e3e5e8; --accent: #1f8f72; --card: #f6f7f8; }
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #17191c; --fg: #eceef1; --muted: #9aa0a8; --line: #2c3036; --accent: #5ac8a8; --card: #1f2226; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; padding: 18px 20px 30px; background: var(--bg); color: var(--fg); font: 14px/1.5 "Binggrae Melona", "빙그레 메로나", -apple-system, "Segoe UI", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; }
+h1 { font-size: 19px; margin: 0 0 12px; }
+h2 { font-size: 14px; margin: 0 0 8px; }
+section { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; }
+label { display: flex; align-items: center; gap: 6px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+.field { flex-direction: column; align-items: stretch; gap: 4px; margin-top: 8px; color: var(--muted); }
+.slider { margin-top: 8px; }
+.slider input { flex: 1; }
+output { width: 44px; text-align: right; font-variant-numeric: tabular-nums; }
+.hint { color: var(--muted); font-size: 12px; margin: 6px 0 0; }
+input:not([type]), input[type="text"], textarea { font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; width: 100%; }
+.row input:not([type]) { flex: 1; width: auto; }
+button { font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; cursor: pointer; transition: transform 0.08s; }
+button:active { transform: scale(0.96); }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+#places { list-style: none; padding: 0; margin: 6px 0 0; }
+#places li { padding: 6px 8px; border-radius: 8px; cursor: pointer; }
+#places li:hover { background: var(--line); }
+.cpage { border: 1px solid var(--line); border-radius: 10px; padding: 8px; margin-bottom: 8px; background: var(--bg); }
+.cpage-head { display: flex; gap: 6px; margin-bottom: 6px; }
+.cpage-head input { flex: 1; font-weight: 700; }
+.snip { display: grid; grid-template-columns: 0.9fr 5.5em 1.4fr 3.6em auto; gap: 6px; align-items: center; margin-bottom: 6px; }
+.snip select { font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 5px; }
+.snip .value.recording { border-color: var(--accent); }
+.snip label { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.snip button { padding: 4px 8px; }
+.saved { color: var(--accent); font-size: 12px; margin-left: 6px; }

@@ -1,0 +1,142 @@
+// 내 단추 실행(글자 입력·단축키·앱 열기·웹 주소), 음악 조종, 화면 캡처
+const { clipboard, ClipboardItem, systemPreferences, shell } = require('electron');
+const { execFile } = require('child_process');
+const helper = require('./win-helper');
+const keys = require('./keys');
+
+const IS_MAC = process.platform === 'darwin';
+const IS_WIN = process.platform === 'win32';
+const RESTORE_CLIPBOARD_MS = 600;
+const ENTER_DELAY_MS = 80;
+
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const osa = (script) => new Promise((res) => {
+  execFile('/usr/bin/osascript', ['-e', script], { timeout: 5000 }, (err, out) => res(err ? null : String(out).trim()));
+});
+
+// ───────── 클립보드 (일렉트론 44부터 비동기 API) ─────────
+/** 지금 클립보드 내용을 종류별로 통째로 보관 */
+async function snapshotClipboard() {
+  try {
+    const items = await clipboard.read();
+    return await Promise.all(items.map(async (it) => {
+      const rec = {};
+      for (const t of it.types) { try { rec[t] = await it.getType(t); } catch { /* 못 읽는 종류 */ } }
+      return rec;
+    }));
+  } catch { return null; }
+}
+
+async function restoreClipboard(saved) {
+  if (!saved) return;
+  try {
+    if (!saved.length) clipboard.clear();
+    else await clipboard.write(saved.map((rec) => new ClipboardItem(rec)));
+  } catch { /* 되돌리지 못해도 입력은 끝났으니 넘어감 */ }
+}
+
+/** 클립보드에 text를 넣고 paste()로 붙여넣은 뒤, 그사이 사용자가 새로 복사하지 않았으면 원래대로 돌려놓음 */
+async function withClipboard(text, paste) {
+  const saved = await snapshotClipboard();
+  if (!saved) return false;   // 원래 내용을 못 챙기면 덮어쓰지 않고 그만둠
+  await clipboard.writeText(text);
+  try {
+    return await paste();
+  } finally {
+    await wait(RESTORE_CLIPBOARD_MS);
+    if ((await clipboard.readText().catch(() => null)) === text) await restoreClipboard(saved);
+  }
+}
+
+// ───────── 단추 종류별 실행 ─────────
+const macTrusted = () => systemPreferences.isTrustedAccessibilityClient(true);   // 없으면 안내 창이 뜸
+
+async function typeText(text, enter) {
+  if (IS_MAC) {
+    if (!macTrusted()) return { ok: false, reason: 'permission' };
+    const lines = ['keystroke "v" using command down', ...(enter ? ['delay 0.08', 'key code 36'] : [])];
+    const out = await withClipboard(text, () => osa(`tell application "System Events"\n${lines.join('\n')}\nend tell`));
+    return { ok: out !== null && out !== false };
+  }
+  if (IS_WIN) {
+    const ok = await withClipboard(text, async () => {
+      if (!(await helper.send('paste'))) return false;
+      if (!enter) return true;
+      await wait(ENTER_DELAY_MS);
+      return helper.send('enter');
+    });
+    return { ok };
+  }
+  return { ok: false, reason: 'unsupported' };
+}
+
+async function pressCombo(combo) {
+  if (IS_MAC) {
+    if (!macTrusted()) return { ok: false, reason: 'permission' };
+    return { ok: (await osa(keys.macScript(combo))) !== null };
+  }
+  const cmd = IS_WIN && keys.winCommand(combo);
+  return { ok: cmd ? await helper.send(cmd) : false };
+}
+
+/** 앱·파일·폴더 열기. 맥에서 경로가 아닌 이름(예: Safari)은 앱 이름으로 엶 */
+async function openTarget(value) {
+  if (IS_MAC && !value.includes('/')) {
+    return new Promise((res) => execFile('/usr/bin/open', ['-a', value], (err) => res({ ok: !err })));
+  }
+  return { ok: (await shell.openPath(value)) === '' };
+}
+
+let busy = false;   // 하나 끝나기 전에 누른 것은 무시(기다렸다 넣으면 그새 바뀐 창에 들어갈 수 있음)
+
+/** 단추 하나 실행 → {ok, reason} */
+async function runButton(b) {
+  if (busy) return { ok: false, reason: 'busy' };
+  busy = true;
+  try {
+    if (b.type === 'text') return await typeText(b.value, b.enter);
+    if (b.type === 'key') return await pressCombo(b.value);
+    if (b.type === 'app') return await openTarget(b.value);
+    if (b.type === 'url') return await shell.openExternal(b.value).then(() => ({ ok: true }), () => ({ ok: false }));
+    return { ok: false };
+  } finally { busy = false; }
+}
+
+// ───────── 음악 ─────────
+// 맥: 켜져 있는 음악 앱(Spotify 먼저, 없으면 음악 앱)을 AppleScript로 조종. 윈도우: 미디어 키(어떤 음악 앱이든)
+const MAC_PLAYERS = ['Spotify', 'Music'];
+const MAC_CMD = { play: 'playpause', next: 'next track', prev: 'previous track' };
+
+async function macPlayer() {
+  for (const p of MAC_PLAYERS) {
+    if ((await osa(`application "${p}" is running`)) === 'true') return p;
+  }
+  return null;
+}
+
+async function media(cmd) {
+  if (!MAC_CMD[cmd]) return;
+  if (IS_WIN) { await helper.send(cmd); return; }
+  if (!IS_MAC) return;
+  const p = (await macPlayer()) || (cmd === 'play' ? 'Music' : null);
+  if (p) await osa(`tell application "${p}" to ${MAC_CMD[cmd]}`);
+}
+
+/** 지금 곡(맥만) — {title, playing} 또는 null */
+async function nowPlaying() {
+  if (!IS_MAC) return null;
+  const p = await macPlayer();
+  if (!p) return null;
+  const out = await osa(`tell application "${p}"\nif player state is stopped then return ""\nreturn (player state as text) & "|" & (name of current track) & " — " & (artist of current track)\nend tell`);
+  if (!out) return null;
+  const [state, ...rest] = out.split('|');
+  return { title: rest.join('|'), playing: state === 'playing' };
+}
+
+/** 화면 캡처 → 클립보드. 맥: 영역 고르기(스페이스=창), 윈도우: 캡처 도구(고른 그림이 클립보드로) */
+function capture() {
+  if (IS_MAC) execFile('/usr/sbin/screencapture', ['-i', '-c'], () => {});
+  else if (IS_WIN) execFile('explorer.exe', ['ms-screenclip:'], () => {});
+}
+
+module.exports = { runButton, media, nowPlaying, capture };

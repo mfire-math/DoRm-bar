@@ -1,0 +1,150 @@
+// AI 사용량 — 모두 "내 컴퓨터 안의 파일"만 읽음(인터넷으로 보내지 않음)
+//  1) 기본: Claude Code 기록 파일(~/.claude/projects/**/*.jsonl)에서 오늘·5시간 토큰 수
+//  2) JSON 파일: 내가 만든 스크립트가 써 둔 파일을 그대로 보여 줌
+//  3) 내 제공자: 사용자 폴더/providers/*.js — 설정에서 파일마다 직접 켠 것만 실행(README의 "내 AI 추가하기")
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { app } = require('electron');
+const { isProviderName } = require('./config');
+
+const FIVE_HOURS = 5 * 3600 * 1000;
+const fileCache = new Map();   // 경로 → {size, entries:[[시각, 토큰, 중복키]], rest}
+
+const expand = (p) => (p.startsWith('~') ? path.join(os.homedir(), p.slice(1)) : p);
+const startOfToday = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); };
+
+function fmt(n) {
+  if (n >= 1e6) return `${(n / 1e6).toFixed(1)}M`;
+  if (n >= 1e3) return `${Math.round(n / 1e3)}K`;
+  return String(n);
+}
+
+/** 파일의 start 바이트부터 끝까지 */
+function readFrom(file, start, size) {
+  const fd = fs.openSync(file, 'r');
+  try {
+    const buf = Buffer.alloc(size - start);
+    fs.readSync(fd, buf, 0, buf.length, start);
+    return buf.toString('utf8');
+  } finally { fs.closeSync(fd); }
+}
+
+/** jsonl 한 파일에서 [시각, 토큰, 중복키] 목록 — 기록은 뒤에 덧붙기만 하니 늘어난 부분만 읽음 */
+function readEntries(file, stat) {
+  const hit = fileCache.get(file);
+  if (hit && hit.size === stat.size) return hit.entries;
+  const grown = hit && stat.size > hit.size;
+  const entries = grown ? hit.entries : [];
+  const text = (grown ? hit.rest : '') + readFrom(file, grown ? hit.size : 0, stat.size);
+  const lines = text.split('\n');
+  const rest = lines.pop();   // 아직 다 안 써진 마지막 줄은 다음에
+  for (const line of lines) {
+    if (!line.includes('"usage"')) continue;
+    try {
+      const j = JSON.parse(line);
+      const u = j.message?.usage;
+      if (!u || !j.timestamp) continue;
+      // 캐시에서 읽은 토큰(cache_read)은 양이 매우 커서 빼고, 실제로 넣고 받은 양만 셈
+      const tok = (u.input_tokens || 0) + (u.output_tokens || 0) + (u.cache_creation_input_tokens || 0);
+      entries.push([Date.parse(j.timestamp), tok, `${j.message?.id}:${j.requestId}`]);
+    } catch { /* 깨진 줄 */ }
+  }
+  fileCache.set(file, { size: stat.size, entries, rest });
+  return entries;
+}
+
+function claudeCode(dirs) {
+  const since = Math.min(startOfToday(), Date.now() - FIVE_HOURS);
+  const seen = new Set();
+  let today = 0, last5h = 0, found = false;
+  for (const dir of dirs) {
+    const root = path.join(expand(dir), 'projects');
+    if (!fs.existsSync(root)) continue;
+    found = true;
+    for (const proj of fs.readdirSync(root)) {
+      const pdir = path.join(root, proj);
+      let names = [];
+      try { names = fs.readdirSync(pdir).filter((n) => n.endsWith('.jsonl')); } catch { continue; }
+      for (const n of names) {
+        const f = path.join(pdir, n);
+        const st = fs.statSync(f);
+        if (st.mtimeMs < since) continue;
+        for (const [t, tok, key] of readEntries(f, st)) {
+          if (seen.has(key)) continue;   // 같은 응답이 여러 줄로 기록되는 경우
+          seen.add(key);
+          if (t >= startOfToday()) today += tok;
+          if (t >= Date.now() - FIVE_HOURS) last5h += tok;
+        }
+      }
+    }
+  }
+  return found ? [{ label: 'Claude Code', text: `5시간 ${fmt(last5h)} · 오늘 ${fmt(today)}`, sub: '토큰(내 컴퓨터 기록)' }] : [];
+}
+
+/** JSON 파일: [{label, pct?, text?, sub?}] 또는 {items:[…]} */
+function jsonFile(file) {
+  try {
+    const j = JSON.parse(fs.readFileSync(expand(file), 'utf8'));
+    return (Array.isArray(j) ? j : j.items || []).slice(0, 8);
+  } catch { return [{ label: path.basename(file), text: '읽기 실패' }]; }
+}
+
+const providersDir = () => path.join(app.getPath('userData'), 'providers');
+
+const EXAMPLE = `// 예시 제공자 — 이 파일을 복사해 고치면 막대의 AI 페이지에 한 줄이 생깁니다.
+// read()는 [{ label, pct(0~100, 선택), text(선택), sub(선택) }]를 돌려주면 됩니다.
+// 내 컴퓨터의 파일·명령만 읽고, 비밀번호·토큰은 이 파일에 적지 마세요.
+module.exports = {
+  name: '예시',
+  async read() {
+    return [{ label: '예시 AI', pct: 42, sub: '이 파일: example.js.txt' }];
+  },
+};
+`;
+
+function ensureProvidersDir() {
+  const dir = providersDir();
+  fs.mkdirSync(dir, { recursive: true });
+  const ex = path.join(dir, 'example.js.txt');   // .txt라서 실제로는 안 읽힘
+  if (!fs.existsSync(ex)) fs.writeFileSync(ex, EXAMPLE);
+  return dir;
+}
+
+/** 제공자 폴더 안의 .js 파일 이름들 */
+function listProviders() {
+  const dir = providersDir();
+  return fs.existsSync(dir) ? fs.readdirSync(dir).filter(isProviderName) : [];
+}
+
+async function userProviders(enabledNow) {
+  const dir = providersDir();
+  const rows = [];
+  for (const n of listProviders()) {
+    if (!enabledNow().includes(n)) continue;   // 실행 직전에 다시 확인(갱신 도중 꺼도 반영)
+    const f = path.join(dir, n);
+    try {
+      delete require.cache[require.resolve(f)];
+      const items = await require(f).read();
+      rows.push(...(Array.isArray(items) ? items.slice(0, 8) : []));
+    } catch (e) { rows.push({ label: n, text: '오류', sub: String(e.message).slice(0, 60) }); }
+  }
+  return rows;
+}
+
+const clean = (r) => ({
+  label: String(r.label ?? '').slice(0, 30),
+  pct: Number.isFinite(+r.pct) ? Math.max(0, Math.min(100, +r.pct)) : null,
+  text: r.text == null ? '' : String(r.text).slice(0, 60),
+  sub: r.sub == null ? '' : String(r.sub).slice(0, 60),
+});
+
+async function readAll(cfg, enabledNow) {
+  const rows = [];
+  try { rows.push(...claudeCode(cfg.claudeDirs)); } catch { /* 폴더 없음 */ }
+  for (const f of cfg.jsonFiles) rows.push(...jsonFile(f));
+  rows.push(...(await userProviders(enabledNow)));
+  return rows.map(clean);
+}
+
+module.exports = { readAll, ensureProvidersDir, listProviders };

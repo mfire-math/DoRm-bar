@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'">
+<title>DoRm-bar 설정</title>
+<link rel="stylesheet" href="settings.css">
+</head>
+<body>
+  <h1>도름막대 설정</h1>
+
+  <section>
+    <h2>모양</h2>
+    <div class="row">
+      <label><input type="radio" name="mode" value="bar"> 가로 막대</label>
+      <label><input type="radio" name="mode" value="pad"> 큰 판(아이패드처럼)</label>
+    </div>
+    <label class="slider">크기 <input type="range" id="scale" min="60" max="200" step="5"> <output id="scaleOut"></output></label>
+    <label class="slider">투명도 <input type="range" id="opacity" min="5" max="100" step="5"> <output id="opacityOut"></output></label>
+  </section>
+
+  <section>
+    <h2>뒤쪽 클릭(투명 뚫기)</h2>
+    <label><input type="checkbox" id="clickThrough"> 켜면 막대를 뚫고 뒤 창이 눌립니다</label>
+    <p class="hint">막대 오른쪽 끝 [☐ 뚫기 · ⚙ · ⠿]는 켜 둬도 늘 눌립니다. 거기서 켜고 끄고, 설정 열고, 옮기세요. 단축키·트레이 아이콘으로도 됩니다.</p>
+    <label class="field">단축키 <input id="hotkey" placeholder="CommandOrControl+Alt+B"></label>
+    <p class="hint" id="hotkeyMsg" hidden>이 단축키는 다른 앱이 쓰고 있거나 잘못된 모양이라 원래 키로 두었습니다.</p>
+  </section>
+
+  <section>
+    <h2>페이지</h2>
+    <div class="row" id="pages"></div>
+    <p class="hint">막대에서 ‹ › 단추나 마우스 휠로 넘깁니다.</p>
+  </section>
+
+  <section>
+    <h2>날씨 지역</h2>
+    <div class="row"><input id="place" placeholder="도시 이름(예: 서울, 부산)"><button id="findPlace">찾기</button></div>
+    <ul id="places"></ul>
+    <p class="hint">지금: <b id="placeNow"></b> · 날씨·미세먼지는 Open-Meteo(무료)에서 30분마다</p>
+  </section>
+
+  <section>
+    <h2>내 단추</h2>
+    <p class="hint">페이지마다 단추를 넣어 스트림덱처럼 씁니다. 종류: <b>글자</b>(앞 창에 입력) · <b>단축키</b>(칸을 누르고 키 조합을 누르면 기록) · <b>열기</b>(앱·파일·폴더) · <b>웹 주소</b>. 맥은 글자·단축키에 손쉬운 사용 권한이 필요합니다.</p>
+    <div id="customPages"></div>
+    <div class="row"><button id="addPage">+ 페이지 추가</button><button id="saveCustom" class="primary">내 단추 저장</button></div>
+  </section>
+
+  <section>
+    <h2>AI 사용량</h2>
+    <p class="hint">기본 기능(Claude Code·JSON 파일)은 내 컴퓨터 안의 파일만 읽고 인터넷으로 보내지 않습니다.</p>
+    <label class="field">Claude Code 기록 폴더(한 줄에 하나)<textarea id="claudeDirs" rows="2"></textarea></label>
+    <label class="field">JSON 파일(한 줄에 하나)<textarea id="jsonFiles" rows="2" placeholder="~/my-ai-usage.json"></textarea></label>
+    <div class="field">내 제공자 파일(켠 것만 실행)<div id="providers" class="row"></div></div>
+    <div class="row"><button id="saveAi" class="primary">AI 저장</button><button id="openProviders">내 제공자 폴더 열기</button></div>
+    <p class="hint">⚠️ 제공자 .js 파일은 이 앱과 같은 권한으로 실행됩니다. 내가 읽어 본 파일만 켜세요(README의 "내 AI 추가하기").</p>
+  </section>
+
+  <section>
+    <h2>기타</h2>
+    <label><input type="checkbox" id="launchAtLogin"> 컴퓨터 켤 때 자동 시작</label>
+  </section>
+
+  <script src="settings-buttons.js"></script>
+  <script src="settings.js"></script>
+</body>
+</html>

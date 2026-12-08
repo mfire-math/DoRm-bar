@@ -1,0 +1,101 @@
+/* 글꼴: 빙그레 메로나체가 깔려 있으면 그것, 없으면 기본 글꼴(글꼴 파일은 함께 배포하지 않음) */
+:root {
+  --bg: rgba(22, 24, 28, 0.92);
+  --fg: #f2f3f5;
+  --muted: #9aa0a8;
+  --line: rgba(255, 255, 255, 0.12);
+  --accent: #5ac8a8;
+  --warn: #f2b84b;
+  --bad: #ef6b6b;
+  --press: rgba(255, 255, 255, 0.16);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: transparent; overflow: hidden; }
+body {
+  display: inline-block;
+  font: 13px/1.2 "Binggrae Melona", "빙그레 메로나", -apple-system, "Segoe UI", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+  color: var(--fg);
+  user-select: none;
+  -webkit-user-select: none;
+}
+[hidden] { display: none !important; }
+
+#bar {
+  display: inline-flex; align-items: center; gap: 4px;
+  height: 34px; padding: 0 6px;
+  white-space: nowrap;
+  max-width: var(--maxw, 100vw);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.handle { -webkit-app-region: drag; cursor: grab; color: var(--muted); padding: 0 4px; font-size: 15px; }
+button {
+  font: inherit; color: inherit; background: none; border: 0; cursor: pointer;
+  border-radius: 6px; padding: 3px 6px;
+  transition: background 0.12s, transform 0.08s;
+}
+button:hover { background: rgba(255, 255, 255, 0.08); }
+button:active { background: var(--press); transform: scale(0.94); }
+.nav { color: var(--muted); font-size: 16px; padding: 2px 5px; }
+.gear { font-size: 14px; }
+
+.page { display: none; align-items: center; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.page::-webkit-scrollbar { display: none; }
+#bar > *:not(.page):not(#customPages) { flex-shrink: 0; }
+.page.on { display: inline-flex; }
+.item { padding: 0 7px; border-left: 1px solid var(--line); color: var(--muted); }
+.item:first-child { border-left: 0; }
+.item b { color: var(--fg); font-weight: 700; margin-left: 2px; }
+.item small { margin-left: 5px; color: var(--muted); font-size: 11px; }
+.clock b { font-size: 15px; margin-left: 0; }
+.muted { color: var(--muted); }
+.lv0 { color: #6fb7ff !important; }
+.lv1 { color: var(--accent) !important; }
+.lv2 { color: var(--warn) !important; }
+.lv3 { color: var(--bad) !important; }
+
+.key { border: 1px solid var(--line); padding: 3px 9px; }
+.track { max-width: 240px; overflow: hidden; text-overflow: ellipsis; }
+.ai-row { display: inline-flex; align-items: center; gap: 5px; }
+.meter { display: inline-block; width: 46px; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.meter i { display: block; height: 100%; background: var(--accent); }
+.meter.hi i { background: var(--warn); }
+.meter.full i { background: var(--bad); }
+
+.dots { display: inline-flex; gap: 3px; padding: 0 2px; }
+.dots i { width: 5px; height: 5px; border-radius: 50%; background: var(--line); }
+.dots i.on { background: var(--fg); }
+
+#ctrl { display: inline-flex; align-items: center; gap: 1px; margin-left: 2px; padding-left: 4px; border-left: 1px solid var(--line); }
+#through { font-size: 12px; }
+
+/* 마우스가 뚫리는 중: 테두리를 점선으로, 눌리지 않는 부분은 흐리게 */
+body.through #bar { border-style: dashed; }
+body.through #bar > :not(#ctrl) { opacity: 0.55; }
+body.through #through { color: var(--accent); }
+
+/* 아이패드처럼 큰 판 */
+body.pad #bar {
+  display: inline-grid; grid-template-columns: auto 1fr auto; grid-template-rows: 1fr auto;
+  width: 360px; height: auto; min-height: 220px; padding: 10px; gap: 6px; white-space: normal;
+  border-radius: 18px;
+}
+body.pad #prev { grid-row: 1; grid-column: 1; }
+body.pad .page.on { grid-row: 1; grid-column: 2; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-content: center; }
+body.pad #next { grid-row: 1; grid-column: 3; }
+body.pad .dots { grid-row: 2; grid-column: 2; justify-content: center; align-self: center; }
+body.pad #capture { grid-row: 2; grid-column: 1; }
+body.pad #ctrl { grid-row: 2; grid-column: 2 / 4; justify-self: end; border-left: 0; }
+body.pad .item { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; gap: 3px; font-size: 12px; }
+body.pad .item b { font-size: 22px; margin-left: 0; }
+body.pad .clock { grid-column: 1 / 3; }
+body.pad .clock b { font-size: 34px; }
+body.pad .page[data-page="music"].on { grid-template-columns: repeat(3, 1fr); }
+body.pad .page[data-page="music"] .key { font-size: 26px; padding: 10px; }
+body.pad .track { grid-column: 1 / 4; max-width: none; text-align: center; }
+body.pad #aiList { display: contents; }
+#customPages { display: contents; }
+body.pad .ai-row { flex-direction: column; align-items: stretch; }
+body.pad .meter { width: 100%; height: 8px; }
+body.pad .page[data-page^="c"] .key { font-size: 15px; padding: 10px; white-space: normal; }

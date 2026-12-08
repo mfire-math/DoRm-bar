@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'">
+<title>DoRm-bar</title>
+<link rel="stylesheet" href="bar.css">
+</head>
+<body>
+  <div id="bar">
+    <button class="nav" id="prev" title="이전 페이지">‹</button>
+
+    <section class="page" data-page="basic">
+      <span class="item clock"><b id="time">--:--</b><small id="date"></small></span>
+      <span class="item">CPU <b id="cpu">–</b></span>
+      <span class="item">메모리 <b id="mem">–</b></span>
+      <span class="item" id="tempBox" hidden>온도 <b id="temp">–</b></span>
+      <span class="item" id="wBox" hidden><span id="wIcon"></span> <b id="wTemp"></b><small id="wRange"></small></span>
+      <span class="item" id="pmBox" hidden>미세 <b id="pm"></b></span>
+    </section>
+
+    <section class="page" data-page="ai">
+      <span class="item muted" id="aiEmpty">AI 사용량 없음 · ⚙에서 추가</span>
+      <span id="aiList"></span>
+    </section>
+
+    <section class="page" data-page="music">
+      <button class="key" data-media="prev" title="이전 곡">⏮</button>
+      <button class="key" data-media="play" title="재생·일시정지" id="playBtn">⏯</button>
+      <button class="key" data-media="next" title="다음 곡">⏭</button>
+      <span class="item track" id="track"></span>
+    </section>
+
+    <span id="customPages"></span>
+
+    <button class="nav" id="next" title="다음 페이지">›</button>
+    <span class="dots" id="dots"></span>
+    <button class="nav" id="capture" title="화면 캡처 → 클립보드">📷</button>
+    <!-- 뒤쪽 클릭이 켜져 있어도 여기는 늘 눌림(체크·설정·옮기기) -->
+    <span id="ctrl">
+      <button class="nav" id="through" title="켜면 막대를 뚫고 뒤 창이 눌립니다(여기 세 단추는 늘 눌림)">☐ 뚫기</button>
+      <button class="nav gear" id="gear" title="설정">⚙</button>
+      <span class="handle" title="끌어서 옮기기">⠿</span>
+    </span>
+  </div>
+  <script src="bar.js"></script>
+</body>
+</html>
