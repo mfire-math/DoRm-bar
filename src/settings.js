@@ -34,7 +34,7 @@
         // 내가 누른 결과를 이 창에서 이어 가며 통째로 보냄(저장 응답이 늦게 와도 마지막 것이 남음)
         const now = localItems || cfg.items;
         localItems = box.checked ? [...now.filter((x) => x !== k), k] : now.filter((x) => x !== k);
-        save({ items: localItems });
+        save({ items: localItems }).catch(() => { localItems = null; render(); });   // 실패하면 저장된 것으로 되돌림
       });
       label.append(box, ` ${name}`);
       return label;

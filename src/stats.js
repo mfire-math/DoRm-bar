@@ -106,9 +106,11 @@ async function netSpeed() {
 let batteryCache;
 async function hasBattery() {
   if (batteryCache !== undefined) return batteryCache;
-  if (IS_MAC) batteryCache = (await run('/usr/bin/pmset', ['-g', 'batt'])).includes('InternalBattery');
-  else if (IS_WIN) batteryCache = (await run('powershell.exe', ['-NoProfile', '-Command', '[bool](Get-CimInstance Win32_Battery)'])).trim() === 'True';
-  else batteryCache = null;
+  let out = '';
+  if (IS_MAC) out = await run('/usr/bin/pmset', ['-g', 'batt']);
+  else if (IS_WIN) out = (await run('powershell.exe', ['-NoProfile', '-Command', '[bool](Get-CimInstance Win32_Battery)'])).trim();
+  if (!out) return null;   // 못 물어봤으면 다음에 다시
+  batteryCache = IS_MAC ? out.includes('InternalBattery') : out === 'True';
   return batteryCache;
 }
 

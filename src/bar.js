@@ -59,21 +59,22 @@
   }
 
   /** 배터리(노트북) — 일렉트론 화면에서 바로 읽음 */
+  let drawBattery = null;   // 배터리 정보를 받으면 생김
   async function watchBattery() {
     if (!navigator.getBattery) return;
     try {
       const b = await navigator.getBattery();
-      const draw = () => {
+      drawBattery = () => {
         // 배터리가 없는 컴퓨터(운영체제에 물어본 값)는 숨김
-        $('batBox').hidden = view.data.hasBattery === false;
+        $('batBox').hidden = view.data.hasBattery !== true;   // 운영체제에 물어 배터리가 있다고 할 때만
         if ($('batBox').hidden) { fit(); return; }
         $('batIcon').textContent = b.charging ? '🔌' : '🔋';
         const pct = Math.round(b.level * 100);
         setText('bat', `${pct}%`, b.charging ? '' : pct <= 10 ? 'lv3' : pct <= 20 ? 'lv2' : '');
         fit();
       };
-      ['levelchange', 'chargingchange'].forEach((ev) => b.addEventListener(ev, draw));
-      draw();
+      ['levelchange', 'chargingchange'].forEach((ev) => b.addEventListener(ev, drawBattery));
+      drawBattery();
     } catch { /* 배터리 정보 없음 */ }
   }
 
@@ -166,7 +167,7 @@
     const d = view.data;
     drawStats(d);
     drawExtras(d);
-    if (d.hasBattery === false) $('batBox').hidden = true;
+    if (drawBattery) drawBattery(); else $('batBox').hidden = true;   // 배터리 유무를 알게 되면 다시 그림
     drawWeather(d.weather);
     drawAi(d.ai);
     drawMusic(d.music);
