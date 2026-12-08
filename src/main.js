@@ -77,7 +77,7 @@ function applyLook() {
   updateTray();
 }
 
-/** 뚫기 중이어도 조종 칸(뚫기·설정·옮기기) 위에서는 막대가 눌리게 */
+/** 통과 중이어도 조종 칸(통과·설정·옮기기) 위에서는 막대가 눌리게 */
 function applyMouse() {
   const through = config.get().clickThrough && !state.overCtrl;
   state.bar?.setIgnoreMouseEvents(through, { forward: true });
@@ -115,7 +115,7 @@ function updateTray() {
   if (!state.tray) return;
   const cfg = config.get();
   state.tray.setContextMenu(Menu.buildFromTemplate([
-    { label: `뒤쪽 클릭(투명 뚫기)  ${keyLabel(cfg.hotkey)}`, type: 'checkbox', checked: cfg.clickThrough, click: toggleClickThrough },
+    { label: `통과(뒤 창 클릭)  ${keyLabel(cfg.hotkey)}`, type: 'checkbox', checked: cfg.clickThrough, click: toggleClickThrough },
     { label: `막대 보이기  ${keyLabel(cfg.hideHotkey)}`, type: 'checkbox', checked: !!state.bar?.isVisible(), click: toggleBar },
     { label: '위치 처음으로', click: () => { config.update({ pos: null }); placeBar(state.bar, null); } },
     { type: 'separator' },
@@ -139,7 +139,7 @@ function toggleBar() {
 
 const keyLabel = (k) => k.replace('CommandOrControl', IS_MAC ? '⌘' : 'Ctrl');
 
-// 전역 단축키 두 개: hotkey = 뚫기 켜고 끄기, hideHotkey = 막대 숨기기
+// 전역 단축키 두 개: hotkey = 통과 켜고 끄기, hideHotkey = 막대 숨기기
 const HOTKEY_ACTIONS = { hotkey: () => toggleClickThrough(), hideHotkey: () => toggleBar() };
 const activeKeys = {};   // 이름 → 지금 등록된 키
 

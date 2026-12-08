@@ -70,7 +70,7 @@ button:active { background: var(--press); transform: scale(0.94); }
 #ctrl { display: inline-flex; align-items: center; gap: 1px; margin-left: 2px; padding-left: 4px; border-left: 1px solid var(--line); }
 #through { font-size: 12px; }
 
-/* 마우스가 뚫리는 중: 테두리를 점선으로, 눌리지 않는 부분은 흐리게 */
+/* 마우스가 통과하는 중: 테두리를 점선으로, 눌리지 않는 부분은 흐리게 */
 body.through #bar { border-style: dashed; }
 body.through #bar > :not(#ctrl) { opacity: 0.55; }
 body.through #through { color: var(--accent); }

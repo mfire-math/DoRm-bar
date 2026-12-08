@@ -136,7 +136,7 @@
     view.cfg = cfg;
     document.body.classList.toggle('pad', cfg.mode === 'pad');
     document.body.classList.toggle('through', cfg.clickThrough);
-    $('through').textContent = `${cfg.clickThrough ? '☑' : '☐'} 뚫기`;
+    $('through').textContent = `${cfg.clickThrough ? '☑' : '☐'} 통과`;
     drawCustomPages();
     window.ClassTimer.configure(cfg.timer);
     showPage();
@@ -149,7 +149,7 @@
   $('capture').addEventListener('click', () => window.dorm.capture());
   $('through').addEventListener('click', () => window.dorm.setThrough(!view.cfg.clickThrough));
 
-  // 뚫기 중에도 마우스 움직임은 들어옴 → 조종 칸 위에 있을 때만 막대가 눌리게 해 달라고 알림
+  // 통과 중에도 마우스 움직임은 들어옴 → 조종 칸 위에 있을 때만 막대가 눌리게 해 달라고 알림
   let overCtrl = false;
   document.addEventListener('mousemove', (e) => {
     const now = !!e.target.closest?.('#ctrl');
