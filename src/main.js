@@ -30,7 +30,7 @@ function createBar() {
     alwaysOnTop: true, skipTaskbar: true,
     focusable: false,                     // 눌러도 앞 창의 포커스를 안 뺏음(글자 입력이 앞 창으로 가게)
     ...(IS_MAC ? { type: 'panel' } : {}),
-    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true },
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, backgroundThrottling: false },   // 숨겨도 타이머가 제때 울리게
   });
   win.setAlwaysOnTop(true, 'floating');
   if (IS_MAC) win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });

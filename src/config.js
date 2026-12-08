@@ -11,6 +11,7 @@ const MAX_URL = 2000;
 const BUTTON_TYPES = ['text', 'key', 'app', 'url'];   // 글자 입력 · 단축키 · 앱/파일/폴더 열기 · 웹 주소
 const DEFAULT_HOTKEY = 'CommandOrControl+Alt+B';        // 뚫기 켜고 끄기
 const DEFAULT_HIDE_HOTKEY = 'CommandOrControl+Alt+H';   // 막대 숨기기(화면 공유할 때)
+const ALT_HIDE_HOTKEY = 'CommandOrControl+Alt+Shift+H';   // 뚫기를 ⌘⌥H로 쓰던 사람용
 const TIMER_PRESETS = [1, 3, 5, 10];   // 분
 
 const DEFAULTS = {
@@ -101,6 +102,7 @@ function sanitize(input) {
   out.pos = out.pos && Number.isFinite(out.pos.x) && Number.isFinite(out.pos.y) ? { x: out.pos.x | 0, y: out.pos.y | 0 } : null;
   out.hotkey = str(out.hotkey, 60) || DEFAULT_HOTKEY;
   out.hideHotkey = str(out.hideHotkey, 60) || DEFAULT_HIDE_HOTKEY;
+  if (out.hideHotkey === out.hotkey) out.hideHotkey = out.hotkey === DEFAULT_HIDE_HOTKEY ? ALT_HIDE_HOTKEY : DEFAULT_HIDE_HOTKEY;   // 뚫기와 같은 키는 안 됨
   const presets = (Array.isArray(out.timer?.presets) ? out.timer.presets : TIMER_PRESETS)
     .map((m) => Math.round(clamp(m, 1, 180, 0))).filter(Boolean).slice(0, 6);
   out.timer = { presets: presets.length ? presets : TIMER_PRESETS, sound: out.timer?.sound !== false };

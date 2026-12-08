@@ -4,6 +4,7 @@ window.ClassTimer = (() => {
   const TICK_MS = 250;
   const RING_MS = 10000;
   const BEEP = { hz: 880, sec: 0.18, gap: 0.3, times: 3 };
+  const now = () => performance.now();   // 컴퓨터 시각을 맞춰도 흔들리지 않는 시간
   const t = { end: 0, left: 0, running: false, ringing: false, sound: true, onChange: () => {} };
   let ringTimer = null;
   let lastShape = '';   // 칩 모양이 바뀔 때만 막대 크기를 다시 맞춤
@@ -12,7 +13,7 @@ window.ClassTimer = (() => {
     const s = Math.max(0, Math.ceil(ms / 1000));
     return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
   };
-  const remaining = () => (t.running ? t.end - Date.now() : t.left);
+  const remaining = () => (t.running ? t.end - now() : t.left);
 
   function beep() {
     if (!t.sound) return;
@@ -64,7 +65,7 @@ window.ClassTimer = (() => {
 
   function start(min) {
     stopRing();
-    t.end = Date.now() + min * 60000; t.running = true;
+    t.end = now() + min * 60000; t.running = true;
     draw();
   }
   function plusMinute() {
@@ -73,8 +74,9 @@ window.ClassTimer = (() => {
     draw();
   }
   function toggle() {
+    if (t.running && remaining() <= 0) { finish(); draw(); return; }   // 이미 끝났으면 알림부터
     stopRing();
-    if (t.running) { t.left = t.end - Date.now(); t.running = false; } else if (t.left > 0) { t.end = Date.now() + t.left; t.running = true; }
+    if (t.running) { t.left = t.end - now(); t.running = false; } else if (t.left > 0) { t.end = now() + t.left; t.running = true; }
     draw();
   }
   function reset() { stopRing(); t.running = false; t.left = 0; draw(); }

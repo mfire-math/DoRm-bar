@@ -105,9 +105,10 @@
   }));
   $('timerPresets').addEventListener('change', (e) => {
     const presets = e.target.value.split(/[,\s]+/).map(Number).filter((n) => n > 0);
-    save({ timer: { ...cfg.timer, presets } });
+    cfg.timer = { ...cfg.timer, presets };   // 저장 응답 전에 다른 칸을 바꿔도 이 값이 남게
+    save({ timer: cfg.timer });
   });
-  $('timerSound').addEventListener('change', (e) => save({ timer: { ...cfg.timer, sound: e.target.checked } }));
+  $('timerSound').addEventListener('change', (e) => { cfg.timer = { ...cfg.timer, sound: e.target.checked }; save({ timer: cfg.timer }); });
 
   async function findPlace() {
     const q = $('place').value.trim();
