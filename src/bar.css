@@ -81,7 +81,7 @@ body.through #through { color: var(--accent); }
 
 /* 자동 숨기기: 가장자리에 붙은 얇은 줄만 남김 */
 #strip { display: none; }
-body.collapsed #bar { display: none; }
+body.collapsed #bar { display: none !important; }
 body.collapsed #strip { display: block; position: fixed; inset: 0; background: var(--fg); opacity: 0.55; border-radius: 3px; }
 body.collapsed.ring #strip { background: var(--bad); opacity: 1; }
 

@@ -90,14 +90,15 @@ const CODEX_DAYS = 14;
 function codexFiles(dir) {
   const root = path.join(expand(dir), 'sessions');
   const files = [];
-  for (let i = 0; i < CODEX_DAYS && files.length < 8; i++) {
+  for (let i = 0; i < CODEX_DAYS; i++) {
     const d = new Date(Date.now() - i * 86400000);
     const day = path.join(root, String(d.getFullYear()), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0'));
     let names = [];
     try { names = fs.readdirSync(day).filter((n) => n.endsWith('.jsonl')); } catch { continue; }
-    files.push(...names.map((n) => path.join(day, n)).map((f) => [f, fs.statSync(f).mtimeMs]).sort((a, b) => b[1] - a[1]).map((x) => x[0]));
+    files.push(...names.map((n) => path.join(day, n)).map((f) => [f, fs.statSync(f).mtimeMs]));
   }
-  return files;
+  // 어제 만든 세션을 오늘 이어 써도 맞게: 날짜 폴더가 아니라 마지막으로 고친 시각 순서
+  return files.sort((a, b) => b[1] - a[1]).slice(0, 8).map((x) => x[0]);
 }
 
 /** 파일 끝부분에서 마지막 rate_limits */
@@ -116,6 +117,13 @@ function lastLimits(file) {
   return null;
 }
 
+/** 한도 기간 이름: 300분 = 5시간, 10080분 = 주간 */
+function windowName(min) {
+  if (min === 10080) return '주간';
+  if (min >= 1440 && min % 1440 === 0) return `${min / 1440}일`;
+  return min ? `${Math.round(min / 60)}시간` : '';
+}
+
 /** 초기화 시각이 지났으면 0%로 봄 */
 const nowPct = (w) => (!w ? null : (w.resets_at && w.resets_at * 1000 < Date.now() ? 0 : w.used_percent));
 
@@ -125,8 +133,9 @@ function codex(dirs) {
     const r = codexFiles(dir).map(lastLimits).find(Boolean);
     if (!r) continue;
     const name = dirs.length > 1 ? `Codex(${path.basename(expand(dir))})` : 'Codex';
-    rows.push({ label: `${name} 5시간`, pct: nowPct(r.primary), sub: '내 컴퓨터 기록의 마지막 값' });
-    if (r.secondary) rows.push({ label: `${name} 주간`, pct: nowPct(r.secondary), sub: '내 컴퓨터 기록의 마지막 값' });
+    for (const w of [r.primary, r.secondary].filter(Boolean)) {
+      rows.push({ label: `${name} ${windowName(w.window_minutes)}`, pct: nowPct(w), sub: '내 컴퓨터 기록의 마지막 값' });
+    }
   }
   return rows;
 }

@@ -38,6 +38,7 @@ window.ClassTimer = (() => {
   function stopRing() {
     clearTimeout(ringTimer);
     t.ringing = false;
+    if (document.body.classList.contains('ring')) window.dispatchEvent(new Event('dorm-ring-end'));
     document.body.classList.remove('ring');
     draw();
   }

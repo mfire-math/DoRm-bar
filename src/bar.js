@@ -64,7 +64,9 @@
     try {
       const b = await navigator.getBattery();
       const draw = () => {
-        $('batBox').hidden = false;
+        // 배터리가 없는 컴퓨터는 '충전 중·100%·남은 시간 무한'으로 나옴 → 숨김(노트북도 꽂아서 다 찼을 땐 숨음)
+        $('batBox').hidden = b.charging && b.level === 1 && b.dischargingTime === Infinity;
+        if ($('batBox').hidden) { fit(); return; }
         $('batIcon').textContent = b.charging ? '🔌' : '🔋';
         const pct = Math.round(b.level * 100);
         setText('bat', `${pct}%`, b.charging ? '' : pct <= 10 ? 'lv3' : pct <= 20 ? 'lv2' : '');
@@ -225,14 +227,17 @@
   const COLLAPSE_AFTER_MS = 1200;
   let leaveTimer = null;
   const ringing = () => document.body.classList.contains('ring');
+  let inside = false;
   document.documentElement.addEventListener('mouseleave', () => {
+    inside = false;
     clearTimeout(leaveTimer);
     leaveTimer = setTimeout(() => { if (view.cfg?.dock.autoHide && !ringing()) window.dorm.collapse(true); }, COLLAPSE_AFTER_MS);
   });
-  const wake = () => { clearTimeout(leaveTimer); if (document.body.classList.contains('collapsed')) window.dorm.collapse(false); };
+  const wake = () => { inside = true; clearTimeout(leaveTimer); if (document.body.classList.contains('collapsed')) window.dorm.collapse(false); };
   document.addEventListener('mousemove', wake);
   document.addEventListener('mouseenter', wake);
   window.addEventListener('dorm-ring', () => window.dorm.collapse(false));   // 타이머가 끝나면 펼쳐서 보여 줌
+  window.addEventListener('dorm-ring-end', () => { if (!inside && view.cfg?.dock.autoHide) window.dorm.collapse(true); });   // 알림이 끝나면 다시 접음
   window.dorm.onCollapsed((on) => { document.body.classList.toggle('collapsed', on); if (!on) fit(); });
 
   drawClock();

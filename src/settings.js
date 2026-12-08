@@ -29,7 +29,10 @@
       const box = document.createElement('input');
       box.type = 'checkbox';
       box.checked = cfg.items.includes(k);
-      box.addEventListener('change', () => save({ items: box.checked ? [...cfg.items.filter((x) => x !== k), k] : cfg.items.filter((x) => x !== k) }));
+      box.addEventListener('change', () => {
+        cfg.items = box.checked ? [...cfg.items.filter((x) => x !== k), k] : cfg.items.filter((x) => x !== k);   // 응답 전에 또 눌러도 이어지게
+        save({ items: cfg.items });
+      });
       label.append(box, ` ${name}`);
       return label;
     }));

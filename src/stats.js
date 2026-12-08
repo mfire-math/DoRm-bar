@@ -62,39 +62,44 @@ function disk() {
 }
 
 let prevNet = null;
-/** 모든 네트워크 장치의 받은·보낸 바이트 합 */
+/** 네트워크 장치별 받은·보낸 바이트 {이름: {rx, tx}} */
 async function netBytes() {
   if (IS_MAC) {
     const out = await run('/usr/sbin/netstat', ['-ibn']);
-    let rx = 0, tx = 0;
-    const seen = new Set();
+    const per = {};
     for (const line of out.split('\n')) {
       const c = line.trim().split(/\s+/);
-      if (c.length < 10 || !c[2]?.startsWith('<Link#') || c[0].startsWith('lo') || seen.has(c[0])) continue;
-      seen.add(c[0]);
+      if (c.length < 10 || !c[2]?.startsWith('<Link#') || c[0].startsWith('lo') || per[c[0]]) continue;
       // Name Mtu Network Address Ipkts Ierrs Ibytes Opkts Oerrs Obytes — 주소 칸이 비면 한 칸 당겨짐
       const off = c.length >= 11 ? 0 : -1;
-      rx += +c[6 + off] || 0; tx += +c[9 + off] || 0;
+      per[c[0]] = { rx: +c[6 + off] || 0, tx: +c[9 + off] || 0 };
     }
-    return out ? { rx, tx } : null;
+    return out ? per : null;
   }
   if (IS_WIN) {
     const m = (await run('netstat', ['-e'])).match(/Bytes\s+(\d+)\s+(\d+)|바이트\s+(\d+)\s+(\d+)/);
-    return m ? { rx: +(m[1] || m[3]), tx: +(m[2] || m[4]) } : null;
+    return m ? { all: { rx: +(m[1] || m[3]), tx: +(m[2] || m[4]) } } : null;
   }
   return null;
 }
 
 /** 인터넷 속도(바이트/초): 지난번 읽은 뒤로 늘어난 양 ÷ 걸린 시간 */
 async function netSpeed() {
-  const now = await netBytes();
-  if (!now) return null;
-  now.t = Date.now();
+  const per = await netBytes();
+  if (!per) return null;
+  const now = { t: Date.now(), per };
   const prev = prevNet;
   prevNet = now;
   if (!prev || now.t === prev.t) return null;
+  // 장치마다 늘어난 양만 더함(VPN처럼 장치가 생기고 사라져도 다른 장치 속도가 0이 되지 않게)
+  let down = 0, up = 0;
+  for (const [name, v] of Object.entries(per)) {
+    const p = prev.per[name];
+    if (!p) continue;
+    down += Math.max(0, v.rx - p.rx); up += Math.max(0, v.tx - p.tx);
+  }
   const sec = (now.t - prev.t) / 1000;
-  return { down: Math.max(0, (now.rx - prev.rx) / sec), up: Math.max(0, (now.tx - prev.tx) / sec) };
+  return { down: down / sec, up: up / sec };
 }
 
 module.exports = { cpuPercent, memPercent, temperature, disk, netSpeed };
