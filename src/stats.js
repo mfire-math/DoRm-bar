@@ -87,7 +87,7 @@ async function netBytes() {
 async function netSpeed() {
   const per = await netBytes();
   if (!per) return null;
-  const now = { t: Date.now(), per };
+  const now = { t: performance.now(), per };   // 컴퓨터 시각을 바꿔도 흔들리지 않는 시간
   const prev = prevNet;
   prevNet = now;
   if (!prev || now.t === prev.t) return null;
@@ -102,4 +102,14 @@ async function netSpeed() {
   return { down: down / sec, up: up / sec };
 }
 
-module.exports = { cpuPercent, memPercent, temperature, disk, netSpeed };
+/** 배터리가 달린 컴퓨터인지(한 번만 확인) — 모르면 null */
+let batteryCache;
+async function hasBattery() {
+  if (batteryCache !== undefined) return batteryCache;
+  if (IS_MAC) batteryCache = (await run('/usr/bin/pmset', ['-g', 'batt'])).includes('InternalBattery');
+  else if (IS_WIN) batteryCache = (await run('powershell.exe', ['-NoProfile', '-Command', '[bool](Get-CimInstance Win32_Battery)'])).trim() === 'True';
+  else batteryCache = null;
+  return batteryCache;
+}
+
+module.exports = { cpuPercent, memPercent, temperature, disk, netSpeed, hasBattery };

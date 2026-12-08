@@ -64,8 +64,8 @@
     try {
       const b = await navigator.getBattery();
       const draw = () => {
-        // 배터리가 없는 컴퓨터는 '충전 중·100%·남은 시간 무한'으로 나옴 → 숨김(노트북도 꽂아서 다 찼을 땐 숨음)
-        $('batBox').hidden = b.charging && b.level === 1 && b.dischargingTime === Infinity;
+        // 배터리가 없는 컴퓨터(운영체제에 물어본 값)는 숨김
+        $('batBox').hidden = view.data.hasBattery === false;
         if ($('batBox').hidden) { fit(); return; }
         $('batIcon').textContent = b.charging ? '🔌' : '🔋';
         const pct = Math.round(b.level * 100);
@@ -166,6 +166,7 @@
     const d = view.data;
     drawStats(d);
     drawExtras(d);
+    if (d.hasBattery === false) $('batBox').hidden = true;
     drawWeather(d.weather);
     drawAi(d.ai);
     drawMusic(d.music);

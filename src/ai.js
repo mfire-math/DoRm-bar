@@ -85,6 +85,7 @@ function claudeCode(dirs) {
 
 const TAIL_BYTES = 256 * 1024;
 const CODEX_DAYS = 14;
+const CODEX_MAX_FILES = 60;
 
 /** 코덱스 기록 폴더에서 최근 파일들(새것 먼저) — sessions/연/월/일/*.jsonl */
 function codexFiles(dir) {
@@ -98,7 +99,7 @@ function codexFiles(dir) {
     files.push(...names.map((n) => path.join(day, n)).map((f) => [f, fs.statSync(f).mtimeMs]));
   }
   // 어제 만든 세션을 오늘 이어 써도 맞게: 날짜 폴더가 아니라 마지막으로 고친 시각 순서
-  return files.sort((a, b) => b[1] - a[1]).slice(0, 8).map((x) => x[0]);
+  return files.sort((a, b) => b[1] - a[1]).map((x) => x[0]);
 }
 
 /** 파일 끝부분에서 마지막 rate_limits */
@@ -130,7 +131,8 @@ const nowPct = (w) => (!w ? null : (w.resets_at && w.resets_at * 1000 < Date.now
 function codex(dirs) {
   const rows = [];
   for (const dir of dirs) {
-    const r = codexFiles(dir).map(lastLimits).find(Boolean);
+    let r = null;
+    for (const f of codexFiles(dir).slice(0, CODEX_MAX_FILES)) { r = lastLimits(f); if (r) break; }   // 한도 기록이 있는 가장 새 파일
     if (!r) continue;
     const name = dirs.length > 1 ? `Codex(${path.basename(expand(dir))})` : 'Codex';
     for (const w of [r.primary, r.secondary].filter(Boolean)) {

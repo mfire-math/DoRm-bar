@@ -23,6 +23,7 @@
     ['America/Chicago', '시카고'], ['America/Los_Angeles', 'LA'], ['America/Sao_Paulo', '상파울루'], ['Australia/Sydney', '시드니'], ['Pacific/Auckland', '오클랜드']];
 
   /** 기본 페이지 칸 켜기·끄기(켠 순서 = 막대 순서) */
+  let localItems = null;
   function renderItems() {
     $('items').replaceChildren(...Object.entries(ITEM_NAMES).map(([k, name]) => {
       const label = document.createElement('label');
@@ -30,8 +31,10 @@
       box.type = 'checkbox';
       box.checked = cfg.items.includes(k);
       box.addEventListener('change', () => {
-        cfg.items = box.checked ? [...cfg.items.filter((x) => x !== k), k] : cfg.items.filter((x) => x !== k);   // 응답 전에 또 눌러도 이어지게
-        save({ items: cfg.items });
+        // 내가 누른 결과를 이 창에서 이어 가며 통째로 보냄(저장 응답이 늦게 와도 마지막 것이 남음)
+        const now = localItems || cfg.items;
+        localItems = box.checked ? [...now.filter((x) => x !== k), k] : now.filter((x) => x !== k);
+        save({ items: localItems });
       });
       label.append(box, ` ${name}`);
       return label;

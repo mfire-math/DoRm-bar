@@ -211,6 +211,7 @@ async function tickStats() {
   const items = config.get().items;
   const [mem, temp, net] = await Promise.all([stats.memPercent(), stats.temperature(), items.includes('net') ? stats.netSpeed() : null]);
   Object.assign(state.data, { cpu: stats.cpuPercent(), mem, temp, net, disk: items.includes('disk') ? stats.disk() : null });
+  if (items.includes('battery')) state.data.hasBattery = await stats.hasBattery();
   push();
 }
 
