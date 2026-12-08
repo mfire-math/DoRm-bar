@@ -4,8 +4,10 @@ window.ClassTimer = (() => {
   const TICK_MS = 250;
   const RING_MS = 10000;
   const BEEP = { hz: 880, sec: 0.18, gap: 0.3, times: 3 };
-  const now = () => performance.now();   // 컴퓨터 시각을 맞춰도 흔들리지 않는 시간
-  const t = { end: 0, left: 0, running: false, ringing: false, sound: true, onChange: () => {} };
+  // 흐른 시간 = 두 시계 중 더 많이 간 쪽: 컴퓨터 시각을 뒤로 맞춰도(흐른 시간 쪽), 맥이 잠들었다 깨도(시각 쪽) 맞게
+  const clocks = () => ({ perf: performance.now(), wall: Date.now() });
+  const elapsed = (from) => Math.max(performance.now() - from.perf, Date.now() - from.wall);
+  const t = { from: null, dur: 0, left: 0, running: false, ringing: false, sound: true, onChange: () => {} };
   let ringTimer = null;
   let lastShape = '';   // 칩 모양이 바뀔 때만 막대 크기를 다시 맞춤
 
@@ -13,7 +15,8 @@ window.ClassTimer = (() => {
     const s = Math.max(0, Math.ceil(ms / 1000));
     return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
   };
-  const remaining = () => (t.running ? t.end - now() : t.left);
+  const remaining = () => (t.running ? t.dur - elapsed(t.from) : t.left);
+  function run(ms) { t.from = clocks(); t.dur = ms; t.running = true; }
 
   function beep() {
     if (!t.sound) return;
@@ -65,18 +68,19 @@ window.ClassTimer = (() => {
 
   function start(min) {
     stopRing();
-    t.end = now() + min * 60000; t.running = true;
+    run(min * 60000);
     draw();
   }
   function plusMinute() {
     stopRing();
-    if (t.running) t.end += 60000; else t.left += 60000;
+    if (t.running) t.dur += 60000; else t.left += 60000;
     draw();
   }
   function toggle() {
-    if (t.running && remaining() <= 0) { finish(); draw(); return; }   // 이미 끝났으면 알림부터
+    const left = remaining();   // 한 번만 읽어 판정과 저장에 같이 씀
+    if (t.running && left <= 0) { finish(); draw(); return; }   // 이미 끝났으면 알림부터
     stopRing();
-    if (t.running) { t.left = t.end - now(); t.running = false; } else if (t.left > 0) { t.end = now() + t.left; t.running = true; }
+    if (t.running) { t.left = left; t.running = false; } else if (t.left > 0) run(t.left);
     draw();
   }
   function reset() { stopRing(); t.running = false; t.left = 0; draw(); }

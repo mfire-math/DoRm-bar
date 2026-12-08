@@ -146,7 +146,7 @@ const activeKeys = {};   // 이름 → 지금 등록된 키
 /** 새 단축키 등록에 성공해야만 옛 키를 풂 → 실패하면 false(옛 키 그대로) */
 function registerHotkey(name, key) {
   if (key === activeKeys[name]) return true;
-  if (Object.entries(activeKeys).some(([n, k]) => n !== name && k === key)) return false;   // 다른 기능과 같은 키
+  if (Object.entries(activeKeys).some(([n, k]) => n !== name && config.sameKey(k, key))) return false;   // 다른 기능과 같은 키
   let ok = false;
   try { ok = globalShortcut.register(key, HOTKEY_ACTIONS[name]); } catch { ok = false; }
   if (!ok) return false;
@@ -201,6 +201,7 @@ function registerIpc() {
   ipcMain.handle('cfg:set', guard(fromSettings, (_e, patch) => {
     const before = config.get();
     const p = { ...(patch || {}) };
+    if (p.timer) p.timer = { ...before.timer, ...p.timer };   // 타이머는 바뀐 칸만 옴
     const changed = Object.keys(HOTKEY_ACTIONS).filter((n) => p[n] !== undefined && p[n] !== before[n]);
     changed.forEach((n) => { if (!registerHotkey(n, p[n])) delete p[n]; });   // 등록돼야만 저장
     let cfg;

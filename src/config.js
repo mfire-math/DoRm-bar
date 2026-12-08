@@ -44,6 +44,11 @@ const clamp = (v, lo, hi, d) => (Number.isFinite(+v) ? Math.min(hi, Math.max(lo,
 const str = (v, max) => String(v ?? '').slice(0, max);
 const strList = (v, max) => (Array.isArray(v) ? v.map((s) => str(s, 500)).filter(Boolean).slice(0, max) : []);
 
+/** 단축키 두 개가 같은 키인지(대소문자·별칭·순서 무시) */
+const KEY_ALIAS = { cmdorctrl: 'commandorcontrol', command: 'cmd', control: 'ctrl', option: 'alt', altgr: 'alt', return: 'enter' };
+const keyId = (k) => k.toLowerCase().split('+').map((x) => KEY_ALIAS[x.trim()] || x.trim()).sort().join('+');
+const sameKey = (a, b) => keyId(a) === keyId(b);
+
 /** http(s) 주소이고 호스트가 있으며 너무 길지 않으면 그대로, 아니면 '' */
 function validUrl(v) {
   if (v.length > MAX_URL) return '';
@@ -102,7 +107,7 @@ function sanitize(input) {
   out.pos = out.pos && Number.isFinite(out.pos.x) && Number.isFinite(out.pos.y) ? { x: out.pos.x | 0, y: out.pos.y | 0 } : null;
   out.hotkey = str(out.hotkey, 60) || DEFAULT_HOTKEY;
   out.hideHotkey = str(out.hideHotkey, 60) || DEFAULT_HIDE_HOTKEY;
-  if (out.hideHotkey === out.hotkey) out.hideHotkey = out.hotkey === DEFAULT_HIDE_HOTKEY ? ALT_HIDE_HOTKEY : DEFAULT_HIDE_HOTKEY;   // 뚫기와 같은 키는 안 됨
+  if (sameKey(out.hideHotkey, out.hotkey)) out.hideHotkey = sameKey(out.hotkey, DEFAULT_HIDE_HOTKEY) ? ALT_HIDE_HOTKEY : DEFAULT_HIDE_HOTKEY;   // 뚫기와 같은 키는 안 됨
   const presets = (Array.isArray(out.timer?.presets) ? out.timer.presets : TIMER_PRESETS)
     .map((m) => Math.round(clamp(m, 1, 180, 0))).filter(Boolean).slice(0, 6);
   out.timer = { presets: presets.length ? presets : TIMER_PRESETS, sound: out.timer?.sound !== false };
@@ -135,4 +140,4 @@ function update(patch) {
   return current;
 }
 
-module.exports = { load, update, get: () => current, isProviderName, DEFAULT_HOTKEY, DEFAULT_HIDE_HOTKEY, MAX_BUTTONS };
+module.exports = { load, update, get: () => current, isProviderName, DEFAULT_HOTKEY, DEFAULT_HIDE_HOTKEY, MAX_BUTTONS, sameKey };
