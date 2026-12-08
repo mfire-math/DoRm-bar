@@ -17,7 +17,25 @@
     setTimeout(() => tip.remove(), 1500);
   }
 
-  const BUILTIN_PAGES = [['basic', '기본(시계·CPU·메모리·온도·날씨)'], ['timer', '수업 타이머'], ['ai', 'AI 사용량'], ['music', '음악']];
+  const ITEM_NAMES = { clock: '시계', cpu: 'CPU', mem: '메모리', temp: '온도', weather: '날씨', pm: '미세먼지', battery: '배터리', disk: '디스크', net: '인터넷 속도', world: '세계 시계', memo: '메모 한 줄' };
+  const WORLD = [['Asia/Seoul', '서울'], ['Asia/Tokyo', '도쿄'], ['Asia/Shanghai', '베이징'], ['Asia/Singapore', '싱가포르'], ['Asia/Kolkata', '뉴델리'],
+    ['Asia/Dubai', '두바이'], ['Europe/London', '런던'], ['Europe/Paris', '파리'], ['Europe/Berlin', '베를린'], ['America/New_York', '뉴욕'],
+    ['America/Chicago', '시카고'], ['America/Los_Angeles', 'LA'], ['America/Sao_Paulo', '상파울루'], ['Australia/Sydney', '시드니'], ['Pacific/Auckland', '오클랜드']];
+
+  /** 기본 페이지 칸 켜기·끄기(켠 순서 = 막대 순서) */
+  function renderItems() {
+    $('items').replaceChildren(...Object.entries(ITEM_NAMES).map(([k, name]) => {
+      const label = document.createElement('label');
+      const box = document.createElement('input');
+      box.type = 'checkbox';
+      box.checked = cfg.items.includes(k);
+      box.addEventListener('change', () => save({ items: box.checked ? [...cfg.items.filter((x) => x !== k), k] : cfg.items.filter((x) => x !== k) }));
+      label.append(box, ` ${name}`);
+      return label;
+    }));
+  }
+
+  const BUILTIN_PAGES = [['basic', '기본(고른 칸들)'], ['timer', '수업 타이머'], ['ai', 'AI 사용량'], ['music', '음악']];
 
   // ── 그리기 ──
   /** 페이지 켜기·끄기 체크(기본 페이지 + 내 단추 페이지들) */
@@ -52,6 +70,13 @@
     $('timerPresets').value = cfg.timer.presets.join(', ');
     $('timerSound').checked = cfg.timer.sound;
     $('launchAtLogin').checked = cfg.launchAtLogin;
+    $('magnet').checked = cfg.dock.magnet;
+    $('autoHide').checked = cfg.dock.autoHide;
+    $('focusMin').value = cfg.timer.focus;
+    $('restMin').value = cfg.timer.rest;
+    $('worldTz').value = cfg.world.tz;
+    if (document.activeElement !== $('memo')) $('memo').value = cfg.memo;
+    renderItems();
     renderPages();
     $('placeNow').textContent = cfg.weather.name || `${cfg.weather.lat}, ${cfg.weather.lon}`;
   }
@@ -59,6 +84,7 @@
   function renderOnce() {
     window.ButtonEditor.render($('customPages'), cfg.custom);
     $('claudeDirs').value = cfg.ai.claudeDirs.join('\n');
+    $('codexDirs').value = cfg.ai.codexDirs.join('\n');
     $('jsonFiles').value = cfg.ai.jsonFiles.join('\n');
     renderProviders();
   }
@@ -108,6 +134,11 @@
     save({ timer: { presets } });   // 바뀐 칸만 보냄(나머지는 저장할 때 합침)
   });
   $('timerSound').addEventListener('change', (e) => save({ timer: { sound: e.target.checked } }));
+  ['focus', 'rest'].forEach((k) => $(`${k}Min`).addEventListener('change', (e) => save({ timer: { [k]: Number(e.target.value) } })));
+  ['magnet', 'autoHide'].forEach((k) => $(k).addEventListener('change', (e) => save({ dock: { [k]: e.target.checked } })));
+  $('worldTz').append(...WORLD.map(([tz, name]) => new Option(name, tz)));
+  $('worldTz').addEventListener('change', (e) => save({ world: { tz: e.target.value, name: e.target.selectedOptions[0].text } }));
+  $('memo').addEventListener('change', (e) => save({ memo: e.target.value }));
 
   async function findPlace() {
     const q = $('place').value.trim();
@@ -133,7 +164,7 @@
 
   $('saveAi').addEventListener('click', async (e) => {
     const providers = [...document.querySelectorAll('#providers input:checked')].map((b) => b.value);
-    await save({ ai: { claudeDirs: lines('claudeDirs'), jsonFiles: lines('jsonFiles'), providers } });
+    await save({ ai: { claudeDirs: lines('claudeDirs'), codexDirs: lines('codexDirs'), jsonFiles: lines('jsonFiles'), providers } });
     flash(e.target);
   });
   $('openProviders').addEventListener('click', () => window.dorm.openProviders());

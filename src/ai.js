@@ -1,5 +1,6 @@
 // AI 사용량 — 모두 "내 컴퓨터 안의 파일"만 읽음(인터넷으로 보내지 않음)
 //  1) 기본: Claude Code 기록 파일(~/.claude/projects/**/*.jsonl)에서 오늘·5시간 토큰 수
+//  1-2) 코덱스: 기록 파일(~/.codex/sessions/**/*.jsonl)의 마지막 사용 한도(5시간·주간 %)
 //  2) JSON 파일: 내가 만든 스크립트가 써 둔 파일을 그대로 보여 줌
 //  3) 내 제공자: 사용자 폴더/providers/*.js — 설정에서 파일마다 직접 켠 것만 실행(README의 "내 AI 추가하기")
 const fs = require('fs');
@@ -82,6 +83,54 @@ function claudeCode(dirs) {
   return found ? [{ label: 'Claude Code', text: `5시간 ${fmt(last5h)} · 오늘 ${fmt(today)}`, sub: '토큰(내 컴퓨터 기록)' }] : [];
 }
 
+const TAIL_BYTES = 256 * 1024;
+const CODEX_DAYS = 14;
+
+/** 코덱스 기록 폴더에서 최근 파일들(새것 먼저) — sessions/연/월/일/*.jsonl */
+function codexFiles(dir) {
+  const root = path.join(expand(dir), 'sessions');
+  const files = [];
+  for (let i = 0; i < CODEX_DAYS && files.length < 8; i++) {
+    const d = new Date(Date.now() - i * 86400000);
+    const day = path.join(root, String(d.getFullYear()), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0'));
+    let names = [];
+    try { names = fs.readdirSync(day).filter((n) => n.endsWith('.jsonl')); } catch { continue; }
+    files.push(...names.map((n) => path.join(day, n)).map((f) => [f, fs.statSync(f).mtimeMs]).sort((a, b) => b[1] - a[1]).map((x) => x[0]));
+  }
+  return files;
+}
+
+/** 파일 끝부분에서 마지막 rate_limits */
+function lastLimits(file) {
+  const size = fs.statSync(file).size;
+  const text = readFrom(file, Math.max(0, size - TAIL_BYTES), size);
+  const lines = text.split('\n');
+  for (let i = lines.length - 1; i >= 0; i--) {
+    if (!lines[i].includes('"rate_limits"')) continue;
+    try {
+      const find = (o) => (o && typeof o === 'object' ? (o.rate_limits || Object.values(o).map(find).find(Boolean)) : null);
+      const r = find(JSON.parse(lines[i]));
+      if (r?.primary) return r;
+    } catch { /* 잘린 줄 */ }
+  }
+  return null;
+}
+
+/** 초기화 시각이 지났으면 0%로 봄 */
+const nowPct = (w) => (!w ? null : (w.resets_at && w.resets_at * 1000 < Date.now() ? 0 : w.used_percent));
+
+function codex(dirs) {
+  const rows = [];
+  for (const dir of dirs) {
+    const r = codexFiles(dir).map(lastLimits).find(Boolean);
+    if (!r) continue;
+    const name = dirs.length > 1 ? `Codex(${path.basename(expand(dir))})` : 'Codex';
+    rows.push({ label: `${name} 5시간`, pct: nowPct(r.primary), sub: '내 컴퓨터 기록의 마지막 값' });
+    if (r.secondary) rows.push({ label: `${name} 주간`, pct: nowPct(r.secondary), sub: '내 컴퓨터 기록의 마지막 값' });
+  }
+  return rows;
+}
+
 /** JSON 파일: [{label, pct?, text?, sub?}] 또는 {items:[…]} */
 function jsonFile(file) {
   try {
@@ -142,6 +191,7 @@ const clean = (r) => ({
 async function readAll(cfg, enabledNow) {
   const rows = [];
   try { rows.push(...claudeCode(cfg.claudeDirs)); } catch { /* 폴더 없음 */ }
+  try { rows.push(...codex(cfg.codexDirs || [])); } catch { /* 폴더 없음 */ }
   for (const f of cfg.jsonFiles) rows.push(...jsonFile(f));
   rows.push(...(await userProviders(enabledNow)));
   return rows.map(clean);

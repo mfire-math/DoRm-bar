@@ -1,7 +1,7 @@
 {
   "name": "dorm-bar",
   "productName": "DoRm-bar",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "도름막대 — 화면 위에 떠 있는 작은 상태 막대(시계·CPU·메모리·날씨·AI 사용량·음악·글자 단축키)",
   "main": "src/main.js",
   "license": "MIT",

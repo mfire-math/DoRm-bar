@@ -13,6 +13,10 @@ const DEFAULT_HOTKEY = 'CommandOrControl+Alt+B';        // 통과 켜고 끄기
 const DEFAULT_HIDE_HOTKEY = 'CommandOrControl+Alt+H';   // 막대 숨기기(화면 공유할 때)
 const ALT_HIDE_HOTKEY = 'CommandOrControl+Alt+Shift+H';   // 통과를 ⌘⌥H로 쓰던 사람용
 const TIMER_PRESETS = [1, 3, 5, 10];   // 분
+// 기본 페이지에 넣을 수 있는 칸(설정에서 골라 켬)
+const ITEMS = ['clock', 'cpu', 'mem', 'temp', 'weather', 'pm', 'battery', 'disk', 'net', 'world', 'memo'];
+const DEFAULT_ITEMS = ['clock', 'cpu', 'mem', 'temp', 'weather', 'pm'];
+const DEFAULT_WORLD = { tz: 'Europe/London', name: '런던' };
 
 const DEFAULTS = {
   mode: 'bar',            // bar = 가로 막대, pad = 아이패드처럼 큰 판
@@ -25,7 +29,11 @@ const DEFAULTS = {
   launchAtLogin: false,
   hotkey: DEFAULT_HOTKEY,
   hideHotkey: DEFAULT_HIDE_HOTKEY,
-  timer: { presets: TIMER_PRESETS, sound: true },
+  timer: { presets: TIMER_PRESETS, sound: true, focus: 25, rest: 5 },   // focus·rest = 뽀모도로 집중·쉼(분)
+  items: DEFAULT_ITEMS,   // 기본 페이지에 켠 칸(순서대로)
+  world: DEFAULT_WORLD,   // 세계 시계
+  memo: '',               // 메모 한 줄
+  dock: { magnet: true, autoHide: false },   // 가장자리 자석 · 위·아래에 붙였을 때 자동 숨기기
   ver: 2,
   weather: { name: '서울', lat: 37.5665, lon: 126.978 },
   custom: [{
@@ -37,12 +45,18 @@ const DEFAULTS = {
       { label: '/resume', type: 'text', value: '/resume', enter: true },
     ],
   }],
-  ai: { claudeDirs: ['~/.claude'], jsonFiles: [], providers: [] },   // providers: 켠 '내 제공자' 파일 이름
+  ai: { claudeDirs: ['~/.claude'], codexDirs: ['~/.codex'], jsonFiles: [], providers: [] },   // providers: 켠 '내 제공자' 파일 이름
 };
 
 const clamp = (v, lo, hi, d) => (Number.isFinite(+v) ? Math.min(hi, Math.max(lo, +v)) : d);
 const str = (v, max) => String(v ?? '').slice(0, max);
 const strList = (v, max) => (Array.isArray(v) ? v.map((s) => str(s, 500)).filter(Boolean).slice(0, max) : []);
+
+/** 세계 시계 시간대 이름이 맞는지(예: Europe/London) */
+function validTz(tz) {
+  if (typeof tz !== 'string' || !tz || tz.length > 60) return false;
+  try { new Intl.DateTimeFormat('en', { timeZone: tz }); return true; } catch { return false; }
+}
 
 /** 단축키 두 개가 같은 키인지(대소문자·별칭·순서 무시) */
 const KEY_ALIAS = {
@@ -113,11 +127,21 @@ function sanitize(input) {
   if (sameKey(out.hideHotkey, out.hotkey)) out.hideHotkey = sameKey(out.hotkey, DEFAULT_HIDE_HOTKEY) ? ALT_HIDE_HOTKEY : DEFAULT_HIDE_HOTKEY;   // 통과와 같은 키는 안 됨
   const presets = (Array.isArray(out.timer?.presets) ? out.timer.presets : TIMER_PRESETS)
     .map((m) => Math.round(clamp(m, 1, 180, 0))).filter(Boolean).slice(0, 6);
-  out.timer = { presets: presets.length ? presets : TIMER_PRESETS, sound: out.timer?.sound !== false };
+  out.timer = {
+    presets: presets.length ? presets : TIMER_PRESETS,
+    sound: out.timer?.sound !== false,
+    focus: Math.round(clamp(out.timer?.focus, 1, 120, 25)),
+    rest: Math.round(clamp(out.timer?.rest, 1, 60, 5)),
+  };
+  out.items = Array.isArray(out.items) ? [...new Set(out.items.filter((k) => ITEMS.includes(k)))] : DEFAULT_ITEMS.slice();
+  out.world = validTz(out.world?.tz) ? { tz: out.world.tz, name: str(out.world.name, 20) || out.world.tz } : DEFAULT_WORLD;
+  out.memo = str(out.memo, 60);
+  out.dock = { magnet: out.dock?.magnet !== false, autoHide: !!out.dock?.autoHide };
   const w = out.weather || {};
   out.weather = { name: str(w.name, 40), lat: clamp(w.lat, -90, 90, DEFAULTS.weather.lat), lon: clamp(w.lon, -180, 180, DEFAULTS.weather.lon) };
   out.ai = {
     claudeDirs: strList(out.ai?.claudeDirs, 5),
+    codexDirs: Array.isArray(out.ai?.codexDirs) ? strList(out.ai.codexDirs, 5) : ['~/.codex'],
     jsonFiles: strList(out.ai?.jsonFiles, 10),
     providers: strList(out.ai?.providers, 20).filter(isProviderName),
   };
@@ -143,4 +167,4 @@ function update(patch) {
   return current;
 }
 
-module.exports = { load, update, get: () => current, isProviderName, DEFAULT_HOTKEY, DEFAULT_HIDE_HOTKEY, MAX_BUTTONS, sameKey };
+module.exports = { load, update, get: () => current, isProviderName, DEFAULT_HOTKEY, DEFAULT_HIDE_HOTKEY, MAX_BUTTONS, sameKey, ITEMS };

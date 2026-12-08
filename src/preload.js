@@ -19,5 +19,7 @@ contextBridge.exposeInMainWorld('dorm', {
   capture: () => ipcRenderer.send('capture'),
   setThrough: (on) => ipcRenderer.send('through', on),
   hoverCtrl: (on) => ipcRenderer.send('hover-ctrl', on),
+  collapse: (on) => ipcRenderer.send('collapse', on),
+  onCollapsed: (fn) => ipcRenderer.on('collapsed', (_e, on) => fn(on)),
   platform: process.platform,
 });

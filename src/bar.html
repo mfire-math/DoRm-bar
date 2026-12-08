@@ -7,16 +7,23 @@
 <link rel="stylesheet" href="bar.css">
 </head>
 <body>
+  <div id="strip" title="마우스를 대면 펼쳐집니다"></div>
   <div id="bar">
     <button class="nav" id="prev" title="이전 페이지">‹</button>
 
     <section class="page" data-page="basic">
-      <span class="item clock"><b id="time">--:--</b><small id="date"></small></span>
-      <span class="item">CPU <b id="cpu">–</b></span>
-      <span class="item">메모리 <b id="mem">–</b></span>
-      <span class="item" id="tempBox" hidden>온도 <b id="temp">–</b></span>
-      <span class="item" id="wBox" hidden><span id="wIcon"></span> <b id="wTemp"></b><small id="wRange"></small></span>
-      <span class="item" id="pmBox" hidden>미세 <b id="pm"></b></span>
+      <!-- 칸마다 data-item: 설정에서 켠 것만 그 순서대로 보임 -->
+      <span class="item clock" data-item="clock"><b id="time">--:--</b><small id="date"></small></span>
+      <span class="item" data-item="cpu">CPU <b id="cpu">–</b></span>
+      <span class="item" data-item="mem">메모리 <b id="mem">–</b></span>
+      <span class="item" data-item="temp" id="tempBox" hidden>온도 <b id="temp">–</b></span>
+      <span class="item" data-item="weather" id="wBox" hidden><span id="wIcon"></span> <b id="wTemp"></b><small id="wRange"></small></span>
+      <span class="item" data-item="pm" id="pmBox" hidden>미세 <b id="pm"></b></span>
+      <span class="item" data-item="battery" id="batBox" hidden><span id="batIcon">🔋</span><b id="bat"></b></span>
+      <span class="item" data-item="disk" id="diskBox" hidden>디스크 <b id="disk"></b><small id="diskFree"></small></span>
+      <span class="item" data-item="net" id="netBox" hidden>↓<b id="netDown"></b> ↑<b id="netUp"></b></span>
+      <span class="item" data-item="world"><span id="worldName"></span> <b id="worldTime">--:--</b></span>
+      <span class="item memo" data-item="memo" id="memoBox" hidden>📝 <b id="memo"></b></span>
     </section>
 
     <section class="page" data-page="timer">
@@ -25,6 +32,7 @@
       <span class="item timer-big"><b id="timerLeft">00:00</b></span>
       <button class="key" id="timerToggle" title="시작·멈춤">▶</button>
       <button class="key" id="timerReset" title="처음으로">⟲</button>
+      <button class="key" id="pomodoro" title="뽀모도로: 집중 뒤 쉬는 시간이 저절로 이어짐">🍅</button>
     </section>
 
     <section class="page" data-page="ai">

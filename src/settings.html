@@ -20,6 +20,23 @@
   </section>
 
   <section>
+    <h2>막대 자리</h2>
+    <label><input type="checkbox" id="magnet"> 자석: 화면 가장자리 가까이 놓으면 착 붙기</label>
+    <label><input type="checkbox" id="autoHide"> 위·아래에 붙였을 때 자동 숨기기(마우스를 대면 나타남)</label>
+    <p class="hint">맥은 메뉴 막대 바로 아래, 윈도우는 작업 표시줄 바로 위까지 붙습니다. 숨으면 가장자리에 얇은 줄만 남고, 타이머가 끝나면 저절로 나타납니다.</p>
+  </section>
+
+  <section>
+    <h2>기본 페이지에 보일 칸</h2>
+    <div class="row" id="items"></div>
+    <label class="field">세계 시계 도시
+      <select id="worldTz"></select>
+    </label>
+    <label class="field">메모 한 줄(막대에 늘 보임)<input id="memo" maxlength="60" placeholder="예: 3교시 끝나고 가정통신문 걷기"></label>
+    <p class="hint">켠 순서대로 막대에 놓입니다. 순서를 바꾸려면 끄고 다시 켜면 맨 뒤로 갑니다.</p>
+  </section>
+
+  <section>
     <h2>통과(뒤 창 클릭)</h2>
     <label><input type="checkbox" id="clickThrough"> 켜면 마우스가 막대를 통과해 뒤 창이 눌립니다</label>
     <p class="hint">막대 오른쪽 끝 [☐ 통과 · ⚙ · ⠿]는 켜 둬도 늘 눌립니다. 거기서 켜고 끄고, 설정 열고, 옮기세요. 단축키·트레이 아이콘으로도 됩니다.</p>
@@ -38,6 +55,7 @@
     <h2>수업 타이머</h2>
     <label class="field">빠른 시작 단추(분, 쉼표로 · 최대 6개)<input id="timerPresets" placeholder="1, 3, 5, 10"></label>
     <label><input type="checkbox" id="timerSound"> 끝나면 소리(삐-삐-삐)</label>
+    <div class="row">🍅 뽀모도로: 집중 <input type="number" id="focusMin" min="1" max="120" class="num">분 → 쉼 <input type="number" id="restMin" min="1" max="60" class="num">분</div>
     <p class="hint">타이머가 도는 동안은 다른 페이지에서도 막대에 남은 시간이 보입니다. 끝나면 10초 동안 막대가 빨갛게 깜빡입니다.</p>
   </section>
 
@@ -63,8 +81,9 @@
 
   <section>
     <h2>AI 사용량</h2>
-    <p class="hint">기본 기능(Claude Code·JSON 파일)은 내 컴퓨터 안의 파일만 읽고 인터넷으로 보내지 않습니다.</p>
+    <p class="hint">기본 기능(Claude Code·코덱스·JSON 파일)은 내 컴퓨터 안의 파일만 읽고 인터넷으로 보내지 않습니다.</p>
     <label class="field">Claude Code 기록 폴더(한 줄에 하나)<textarea id="claudeDirs" rows="2"></textarea></label>
+    <label class="field">코덱스 기록 폴더(한 줄에 하나 · 비우면 안 봄)<textarea id="codexDirs" rows="2" placeholder="~/.codex"></textarea></label>
     <label class="field">JSON 파일(한 줄에 하나)<textarea id="jsonFiles" rows="2" placeholder="~/my-ai-usage.json"></textarea></label>
     <div class="field">내 제공자 파일(켠 것만 실행)<div id="providers" class="row"></div></div>
     <div class="row"><button id="saveAi" class="primary">AI 저장</button><button id="openProviders">내 제공자 폴더 열기</button></div>

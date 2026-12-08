@@ -52,4 +52,49 @@ async function temperature() {
   return null;
 }
 
-module.exports = { cpuPercent, memPercent, temperature };
+/** 내 폴더가 있는 디스크: {freeGb, pct(쓴 비율)} */
+function disk() {
+  try {
+    const s = fs.statfsSync(os.homedir());
+    const total = s.blocks * s.bsize, free = s.bavail * s.bsize;
+    return { freeGb: Math.round(free / 1e9), pct: Math.round(100 * (1 - free / total)) };
+  } catch { return null; }
+}
+
+let prevNet = null;
+/** 모든 네트워크 장치의 받은·보낸 바이트 합 */
+async function netBytes() {
+  if (IS_MAC) {
+    const out = await run('/usr/sbin/netstat', ['-ibn']);
+    let rx = 0, tx = 0;
+    const seen = new Set();
+    for (const line of out.split('\n')) {
+      const c = line.trim().split(/\s+/);
+      if (c.length < 10 || !c[2]?.startsWith('<Link#') || c[0].startsWith('lo') || seen.has(c[0])) continue;
+      seen.add(c[0]);
+      // Name Mtu Network Address Ipkts Ierrs Ibytes Opkts Oerrs Obytes — 주소 칸이 비면 한 칸 당겨짐
+      const off = c.length >= 11 ? 0 : -1;
+      rx += +c[6 + off] || 0; tx += +c[9 + off] || 0;
+    }
+    return out ? { rx, tx } : null;
+  }
+  if (IS_WIN) {
+    const m = (await run('netstat', ['-e'])).match(/Bytes\s+(\d+)\s+(\d+)|바이트\s+(\d+)\s+(\d+)/);
+    return m ? { rx: +(m[1] || m[3]), tx: +(m[2] || m[4]) } : null;
+  }
+  return null;
+}
+
+/** 인터넷 속도(바이트/초): 지난번 읽은 뒤로 늘어난 양 ÷ 걸린 시간 */
+async function netSpeed() {
+  const now = await netBytes();
+  if (!now) return null;
+  now.t = Date.now();
+  const prev = prevNet;
+  prevNet = now;
+  if (!prev || now.t === prev.t) return null;
+  const sec = (now.t - prev.t) / 1000;
+  return { down: Math.max(0, (now.rx - prev.rx) / sec), up: Math.max(0, (now.tx - prev.tx) / sec) };
+}
+
+module.exports = { cpuPercent, memPercent, temperature, disk, netSpeed };

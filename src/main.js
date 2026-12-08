@@ -39,7 +39,9 @@ function createBar() {
   win.webContents.on('did-finish-load', () => { applyLook(); push(); });
   win.once('ready-to-show', () => { placeBar(win, cfg.pos); win.showInactive(); });
   win.on('moved', () => {
+    if (state.collapsed) return;   // 접고 펴느라 움직인 것은 저장 안 함
     keepOnScreen(win);
+    if (config.get().dock.magnet) snapToEdge(win);
     const [x, y] = win.getPosition();
     config.update({ pos: { x, y } });
   });
@@ -51,7 +53,7 @@ function placeBar(win, pos) {
   if (pos) { win.setPosition(pos.x, pos.y); keepOnScreen(win); return; }
   const [w] = win.getSize();
   const a = screen.getPrimaryDisplay().workArea;
-  win.setPosition(Math.round(a.x + (a.width - w) / 2), a.y + 4);
+  win.setPosition(Math.round(a.x + (a.width - w) / 2), a.y);   // 위쪽 가장자리에 붙여서 시작
 }
 
 /** 창이 걸친 화면의 작업 영역 안으로 끌어들임(손잡이·단추가 화면 밖에 남지 않게) */
@@ -61,6 +63,52 @@ function keepOnScreen(win) {
   const x = Math.min(Math.max(b.x, a.x), a.x + Math.max(0, a.width - b.width));
   const y = Math.min(Math.max(b.y, a.y), a.y + Math.max(0, a.height - b.height));
   if (x !== b.x || y !== b.y) win.setPosition(x, y);
+}
+
+// ───────── 가장자리 붙이기 ─────────
+const SNAP_PX = 24;   // 가장자리에서 이만큼 안으로 끌어 놓으면 착 붙음
+const STRIP_PX = 6;   // 자동 숨기기 때 남는 줄 두께
+
+/** 작업 영역(메뉴 막대·작업 표시줄 뺀 곳) 가장자리 가까이 놓이면 딱 붙임 */
+function snapToEdge(win) {
+  const b = win.getBounds();
+  const a = screen.getDisplayMatching(b).workArea;
+  const near = (v, edge) => Math.abs(v - edge) <= SNAP_PX;
+  let { x, y } = b;
+  if (near(b.y, a.y)) y = a.y;
+  else if (near(b.y + b.height, a.y + a.height)) y = a.y + a.height - b.height;
+  if (near(b.x, a.x)) x = a.x;
+  else if (near(b.x + b.width, a.x + a.width)) x = a.x + a.width - b.width;
+  if (x !== b.x || y !== b.y) win.setPosition(x, y);
+}
+
+/** 위·아래 가장자리에 붙어 있으면 'top'·'bottom' */
+function dockedEdge(b) {
+  const a = screen.getDisplayMatching(b).workArea;
+  if (Math.abs(b.y - a.y) <= 1) return 'top';
+  if (Math.abs(b.y + b.height - (a.y + a.height)) <= 1) return 'bottom';
+  return null;
+}
+
+/** 자동 숨기기: 접으면 붙은 가장자리에 얇은 줄만, 펴면 원래 크기로 */
+function setCollapsed(on) {
+  const win = state.bar;
+  if (!win || on === !!state.collapsed) return;
+  if (on) {
+    const b = win.getBounds();
+    const edge = config.get().dock.autoHide && dockedEdge(b);
+    if (!edge) return;
+    const a = screen.getDisplayMatching(b).workArea;
+    state.collapsed = { edge, full: b };
+    win.webContents.send('collapsed', true);
+    win.setBounds({ x: b.x, y: edge === 'top' ? a.y : a.y + a.height - STRIP_PX, width: b.width, height: STRIP_PX });
+  } else {
+    const { edge, full } = state.collapsed;
+    const a = screen.getDisplayMatching(full).workArea;
+    win.setBounds({ ...full, y: edge === 'top' ? a.y : a.y + a.height - full.height });
+    state.collapsed = null;
+    win.webContents.send('collapsed', false);
+  }
 }
 
 /** 투명도·크기·뒤쪽 클릭을 창에 반영 */
@@ -117,7 +165,7 @@ function updateTray() {
   state.tray.setContextMenu(Menu.buildFromTemplate([
     { label: `통과(뒤 창 클릭)  ${keyLabel(cfg.hotkey)}`, type: 'checkbox', checked: cfg.clickThrough, click: toggleClickThrough },
     { label: `막대 보이기  ${keyLabel(cfg.hideHotkey)}`, type: 'checkbox', checked: !!state.bar?.isVisible(), click: toggleBar },
-    { label: '위치 처음으로', click: () => { config.update({ pos: null }); placeBar(state.bar, null); } },
+    { label: '위치 처음으로', click: () => { setCollapsed(false); config.update({ pos: null }); placeBar(state.bar, null); } },
     { type: 'separator' },
     { label: '설정…', click: openSettings },
     { label: '끝내기', click: () => app.quit() },
@@ -160,8 +208,9 @@ function push() { state.bar?.webContents.send('data', state.data); }
 function sendSettings() { state.settings?.isDestroyed() === false && state.settings.webContents.send('cfg', config.get()); }
 
 async function tickStats() {
-  const [mem, temp] = await Promise.all([stats.memPercent(), stats.temperature()]);
-  Object.assign(state.data, { cpu: stats.cpuPercent(), mem, temp });
+  const items = config.get().items;
+  const [mem, temp, net] = await Promise.all([stats.memPercent(), stats.temperature(), items.includes('net') ? stats.netSpeed() : null]);
+  Object.assign(state.data, { cpu: stats.cpuPercent(), mem, temp, net, disk: items.includes('disk') ? stats.disk() : null });
   push();
 }
 
@@ -201,7 +250,8 @@ function registerIpc() {
   ipcMain.handle('cfg:set', guard(fromSettings, (_e, patch) => {
     const before = config.get();
     const p = { ...(patch || {}) };
-    if (p.timer) p.timer = { ...before.timer, ...p.timer };   // 타이머는 바뀐 칸만 옴
+    if (p.timer) p.timer = { ...before.timer, ...p.timer };   // 타이머·자리는 바뀐 칸만 옴
+    if (p.dock) p.dock = { ...before.dock, ...p.dock };
     const changed = Object.keys(HOTKEY_ACTIONS).filter((n) => p[n] !== undefined && p[n] !== before[n]);
     changed.forEach((n) => { if (!registerHotkey(n, p[n])) delete p[n]; });   // 등록돼야만 저장
     let cfg;
@@ -212,6 +262,7 @@ function registerIpc() {
     if (cfg.launchAtLogin !== before.launchAtLogin) app.setLoginItemSettings({ openAtLogin: cfg.launchAtLogin });
     if (cfg.weather.lat !== before.weather.lat || cfg.weather.lon !== before.weather.lon) tickWeather();
     if (JSON.stringify(cfg.ai) !== JSON.stringify(before.ai)) tickAi();
+    if (!cfg.dock.autoHide) setCollapsed(false);
     applyLook();
     sendSettings();
     return cfg;
@@ -239,6 +290,7 @@ function registerIpc() {
   ipcMain.on('providers', guard(fromSettings, () => shell.openPath(ai.ensureProvidersDir())));
   ipcMain.on('capture', guard(fromBar, actions.capture));
   ipcMain.on('through', guard(fromBar, (_e, on) => setClickThrough(on)));
+  ipcMain.on('collapse', guard(fromBar, (_e, on) => setCollapsed(!!on)));
   ipcMain.on('hover-ctrl', guard(fromBar, (_e, on) => { state.overCtrl = !!on; applyMouse(); }));
 }
 
@@ -246,9 +298,13 @@ function registerIpc() {
 function resizeBar(w, h) {
   const win = state.bar;
   if (!win || !(w > 0 && h > 0)) return;
+  if (state.collapsed) return;   // 접힌 동안은 펼 때 다시 맞춤
   const z = config.get().scale;
-  const a = screen.getDisplayMatching(win.getBounds()).workArea;
+  const before = win.getBounds();
+  const a = screen.getDisplayMatching(before).workArea;
+  const edge = dockedEdge(before);
   win.setContentSize(Math.min(Math.ceil(w * z), a.width), Math.min(Math.ceil(h * z), a.height));
+  if (edge === 'bottom') { const b = win.getBounds(); win.setPosition(b.x, a.y + a.height - b.height); }   // 아래에 붙었으면 아래쪽 기준으로
   keepOnScreen(win);
 }
 

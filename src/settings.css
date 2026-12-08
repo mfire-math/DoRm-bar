@@ -30,4 +30,6 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 .snip .value.recording { border-color: var(--accent); }
 .snip label { font-size: 12px; color: var(--muted); white-space: nowrap; }
 .snip button { padding: 4px 8px; }
+select { font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 5px; }
+.num { width: 4.5em; font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 4px 6px; }
 .saved { color: var(--accent); font-size: 12px; margin-left: 6px; }

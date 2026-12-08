@@ -75,11 +75,22 @@ body.through #bar { border-style: dashed; }
 body.through #bar > :not(#ctrl) { opacity: 0.55; }
 body.through #through { color: var(--accent); }
 
+/* 기본 페이지에서 끈 칸 */
+[data-off="true"] { display: none !important; }
+.memo b { font-weight: 500; max-width: 22em; overflow: hidden; text-overflow: ellipsis; }
+
+/* 자동 숨기기: 가장자리에 붙은 얇은 줄만 남김 */
+#strip { display: none; }
+body.collapsed #bar { display: none; }
+body.collapsed #strip { display: block; position: fixed; inset: 0; background: var(--fg); opacity: 0.55; border-radius: 3px; }
+body.collapsed.ring #strip { background: var(--bad); opacity: 1; }
+
 /* 수업 타이머 */
 .timer-big b { font-size: 16px; font-variant-numeric: tabular-nums; }
 #timerChip { color: var(--fg); font-variant-numeric: tabular-nums; font-size: 13px; }
 body.ring #bar { animation: ring 0.5s steps(2) infinite; }
 body.ring #timerChip, body.ring .timer-big b { color: var(--bad); }
+#pomodoro.on { border-color: var(--bad); }
 body.on-timer #timerChip { display: none; }   /* 타이머 페이지에선 큰 숫자가 있으니 칩은 숨김 */
 @keyframes ring { 50% { background: rgba(239, 107, 107, 0.85); } }
 

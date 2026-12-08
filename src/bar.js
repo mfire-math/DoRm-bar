@@ -41,6 +41,51 @@
     if (d.temp != null) setText('temp', `${d.temp}°`, pctClass(d.temp, 75, 90));
   }
 
+  // ── 고른 칸들 ──
+  const fmtRate = (b) => (b >= 1e6 ? `${(b / 1e6).toFixed(1)}M` : b >= 1e3 ? `${Math.round(b / 1e3)}K` : `${Math.round(b)}B`);
+
+  function drawExtras(d) {
+    $('diskBox').hidden = !d.disk;
+    if (d.disk) { setText('disk', `${d.disk.pct}%`, pctClass(d.disk.pct, 85, 95)); $('diskFree').textContent = `${d.disk.freeGb}GB 남음`; }
+    $('netBox').hidden = !d.net;
+    if (d.net) { $('netDown').textContent = fmtRate(d.net.down); $('netUp').textContent = fmtRate(d.net.up); }
+  }
+
+  function drawWorld() {
+    const w = view.cfg?.world;
+    if (!w) return;
+    $('worldName').textContent = w.name;
+    try { $('worldTime').textContent = new Intl.DateTimeFormat('ko-KR', { timeZone: w.tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date()); } catch { /* 잘못된 시간대 */ }
+  }
+
+  /** 배터리(노트북) — 일렉트론 화면에서 바로 읽음 */
+  async function watchBattery() {
+    if (!navigator.getBattery) return;
+    try {
+      const b = await navigator.getBattery();
+      const draw = () => {
+        $('batBox').hidden = false;
+        $('batIcon').textContent = b.charging ? '🔌' : '🔋';
+        const pct = Math.round(b.level * 100);
+        setText('bat', `${pct}%`, b.charging ? '' : pct <= 10 ? 'lv3' : pct <= 20 ? 'lv2' : '');
+        fit();
+      };
+      ['levelchange', 'chargingchange'].forEach((ev) => b.addEventListener(ev, draw));
+      draw();
+    } catch { /* 배터리 정보 없음 */ }
+  }
+
+  /** 설정에서 켠 칸만, 그 순서대로 */
+  function applyItems(cfg) {
+    const sec = document.querySelector('.page[data-page="basic"]');
+    const els = Object.fromEntries([...sec.querySelectorAll('[data-item]')].map((el) => [el.dataset.item, el]));
+    Object.entries(els).forEach(([k, el]) => { el.dataset.off = String(!cfg.items.includes(k)); });
+    cfg.items.forEach((k) => els[k] && sec.append(els[k]));
+    $('memo').textContent = cfg.memo;
+    $('memoBox').hidden = !cfg.memo;
+    drawWorld();
+  }
+
   function drawWeather(w) {
     $('wBox').hidden = !w || w.temp == null || Number.isNaN(w.temp);
     if (!$('wBox').hidden) {
@@ -118,6 +163,7 @@
   function drawAll() {
     const d = view.data;
     drawStats(d);
+    drawExtras(d);
     drawWeather(d.weather);
     drawAi(d.ai);
     drawMusic(d.music);
@@ -127,6 +173,7 @@
   // 그린 크기만큼 창 크기를 맞춤
   function fit() {
     requestAnimationFrame(() => {
+      if (document.body.classList.contains('collapsed')) return;
       const r = $('bar').getBoundingClientRect();
       window.dorm.reportSize(Math.ceil(r.width) + 1, Math.ceil(r.height) + 1);
     });
@@ -138,6 +185,7 @@
     document.body.classList.toggle('through', cfg.clickThrough);
     $('through').textContent = `${cfg.clickThrough ? '☑' : '☐'} 통과`;
     drawCustomPages();
+    applyItems(cfg);
     window.ClassTimer.configure(cfg.timer);
     showPage();
   }
@@ -173,6 +221,21 @@
   window.dorm.onMaxWidth((w) => { document.documentElement.style.setProperty('--maxw', `${w}px`); fit(); });
   window.dorm.onData((d) => { view.data = d; if (view.cfg) drawAll(); });
   window.dorm.getConfig().then((cfg) => { applyConfig(cfg); drawAll(); });
+  // ── 자동 숨기기: 마우스가 떠나고 잠시 뒤 접어 달라고, 들어오면 펼쳐 달라고(붙어 있을 때만 실제로 접힘) ──
+  const COLLAPSE_AFTER_MS = 1200;
+  let leaveTimer = null;
+  const ringing = () => document.body.classList.contains('ring');
+  document.documentElement.addEventListener('mouseleave', () => {
+    clearTimeout(leaveTimer);
+    leaveTimer = setTimeout(() => { if (view.cfg?.dock.autoHide && !ringing()) window.dorm.collapse(true); }, COLLAPSE_AFTER_MS);
+  });
+  const wake = () => { clearTimeout(leaveTimer); if (document.body.classList.contains('collapsed')) window.dorm.collapse(false); };
+  document.addEventListener('mousemove', wake);
+  document.addEventListener('mouseenter', wake);
+  window.addEventListener('dorm-ring', () => window.dorm.collapse(false));   // 타이머가 끝나면 펼쳐서 보여 줌
+  window.dorm.onCollapsed((on) => { document.body.classList.toggle('collapsed', on); if (!on) fit(); });
+
   drawClock();
-  setInterval(drawClock, 1000);
+  setInterval(() => { drawClock(); drawWorld(); }, 1000);
+  watchBattery();
 })();

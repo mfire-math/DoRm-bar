@@ -7,7 +7,7 @@ window.ClassTimer = (() => {
   // 흐른 시간 = 두 시계 중 더 많이 간 쪽: 컴퓨터 시각을 뒤로 맞춰도(흐른 시간 쪽), 맥이 잠들었다 깨도(시각 쪽) 맞게
   const clocks = () => ({ perf: performance.now(), wall: Date.now() });
   const elapsed = (from) => Math.max(performance.now() - from.perf, Date.now() - from.wall);
-  const t = { from: null, dur: 0, left: 0, running: false, ringing: false, sound: true, onChange: () => {} };
+  const t = { from: null, dur: 0, left: 0, running: false, ringing: false, sound: true, mode: null, done: '', focus: 25, rest: 5, onChange: () => {} };
   let ringTimer = null;
   let lastShape = '';   // 칩 모양이 바뀔 때만 막대 크기를 다시 맞춤
 
@@ -42,12 +42,20 @@ window.ClassTimer = (() => {
     draw();
   }
 
+  const MARK = { focus: '🍅', rest: '☕' };   // 뽀모도로 단계 표시(보통 타이머는 ⏱)
+  const mark = () => MARK[t.mode] || '⏱';
+
   function finish() {
     t.running = false; t.left = 0;
     t.ringing = true;
+    t.done = t.mode === 'focus' ? '☕ 쉬는 시간!' : `${mark()} 끝!`;
     document.body.classList.add('ring');
+    window.dispatchEvent(new Event('dorm-ring'));
     beep();
+    clearTimeout(ringTimer);
     ringTimer = setTimeout(stopRing, RING_MS);
+    // 뽀모도로: 집중이 끝나면 쉬는 시간이 저절로 이어짐(쉬는 시간이 끝나면 멈춤)
+    if (t.mode === 'focus') { t.mode = 'rest'; run(t.rest * 60000); } else t.mode = null;
   }
 
   function draw() {
@@ -56,7 +64,8 @@ window.ClassTimer = (() => {
     $('timerToggle').textContent = t.running ? '⏸' : '▶';
     const chip = $('timerChip');
     chip.hidden = !(t.running || t.ringing || t.left > 0);
-    chip.textContent = t.ringing ? '⏱ 끝!' : `⏱ ${fmt(ms)}${t.running ? '' : ' ⏸'}`;
+    chip.textContent = t.ringing ? t.done : `${mark()} ${fmt(ms)}${t.running ? '' : ' ⏸'}`;
+    $('pomodoro').classList.toggle('on', !!t.mode);
     const shape = `${chip.hidden}:${chip.textContent.length}`;
     if (shape !== lastShape) { lastShape = shape; t.onChange(); }
   }
@@ -66,8 +75,9 @@ window.ClassTimer = (() => {
     draw();
   }
 
-  function start(min) {
+  function start(min, mode = null) {
     stopRing();
+    t.mode = mode;
     run(min * 60000);
     draw();
   }
@@ -83,7 +93,7 @@ window.ClassTimer = (() => {
     if (t.running) { t.left = left; t.running = false; } else if (t.left > 0) run(t.left);
     draw();
   }
-  function reset() { stopRing(); t.running = false; t.left = 0; draw(); }
+  function reset() { stopRing(); t.running = false; t.left = 0; t.mode = null; draw(); }
 
   function setPresets(list) {
     $('presets').replaceChildren(...list.map((m) => {
@@ -101,12 +111,13 @@ window.ClassTimer = (() => {
     $('timerPlus').addEventListener('click', plusMinute);
     $('timerToggle').addEventListener('click', toggle);
     $('timerReset').addEventListener('click', reset);
+    $('pomodoro').addEventListener('click', () => start(t.focus, 'focus'));
     $('timerChip').addEventListener('click', () => { if (t.ringing) stopRing(); goToTimer(); });
     setInterval(tick, TICK_MS);
     draw();
   }
 
-  function configure({ presets, sound }) { setPresets(presets); t.sound = sound; }
+  function configure({ presets, sound, focus, rest }) { setPresets(presets); Object.assign(t, { sound, focus, rest }); $('pomodoro').title = `뽀모도로: ${focus}분 집중 → ${rest}분 쉼`; }
 
   return { init, configure };
 })();
