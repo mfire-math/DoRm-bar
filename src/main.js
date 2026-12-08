@@ -115,8 +115,8 @@ function updateTray() {
   if (!state.tray) return;
   const cfg = config.get();
   state.tray.setContextMenu(Menu.buildFromTemplate([
-    { label: `뒤쪽 클릭(투명 뚫기)  ${cfg.hotkey.replace('CommandOrControl', IS_MAC ? '⌘' : 'Ctrl')}`, type: 'checkbox', checked: cfg.clickThrough, click: toggleClickThrough },
-    { label: '막대 보이기', type: 'checkbox', checked: !!state.bar?.isVisible(), click: () => (state.bar.isVisible() ? state.bar.hide() : state.bar.showInactive()) },
+    { label: `뒤쪽 클릭(투명 뚫기)  ${keyLabel(cfg.hotkey)}`, type: 'checkbox', checked: cfg.clickThrough, click: toggleClickThrough },
+    { label: `막대 보이기  ${keyLabel(cfg.hideHotkey)}`, type: 'checkbox', checked: !!state.bar?.isVisible(), click: toggleBar },
     { label: '위치 처음으로', click: () => { config.update({ pos: null }); placeBar(state.bar, null); } },
     { type: 'separator' },
     { label: '설정…', click: openSettings },
@@ -131,15 +131,27 @@ function setClickThrough(on) {
   sendSettings();
 }
 
-let activeHotkey = null;
+/** 막대 숨기기·다시 보이기(화면 공유·녹화할 때) */
+function toggleBar() {
+  if (state.bar.isVisible()) state.bar.hide(); else state.bar.showInactive();
+  updateTray();
+}
+
+const keyLabel = (k) => k.replace('CommandOrControl', IS_MAC ? '⌘' : 'Ctrl');
+
+// 전역 단축키 두 개: hotkey = 뚫기 켜고 끄기, hideHotkey = 막대 숨기기
+const HOTKEY_ACTIONS = { hotkey: () => toggleClickThrough(), hideHotkey: () => toggleBar() };
+const activeKeys = {};   // 이름 → 지금 등록된 키
+
 /** 새 단축키 등록에 성공해야만 옛 키를 풂 → 실패하면 false(옛 키 그대로) */
-function registerHotkey(key) {
-  if (key === activeHotkey) return true;
+function registerHotkey(name, key) {
+  if (key === activeKeys[name]) return true;
+  if (Object.entries(activeKeys).some(([n, k]) => n !== name && k === key)) return false;   // 다른 기능과 같은 키
   let ok = false;
-  try { ok = globalShortcut.register(key, toggleClickThrough); } catch { ok = false; }
+  try { ok = globalShortcut.register(key, HOTKEY_ACTIONS[name]); } catch { ok = false; }
   if (!ok) return false;
-  if (activeHotkey) globalShortcut.unregister(activeHotkey);
-  activeHotkey = key;
+  if (activeKeys[name]) globalShortcut.unregister(activeKeys[name]);
+  activeKeys[name] = key;
   return true;
 }
 
@@ -189,11 +201,11 @@ function registerIpc() {
   ipcMain.handle('cfg:set', guard(fromSettings, (_e, patch) => {
     const before = config.get();
     const p = { ...(patch || {}) };
-    const newKey = p.hotkey !== undefined && p.hotkey !== before.hotkey;
-    if (newKey && !registerHotkey(p.hotkey)) delete p.hotkey;   // 등록돼야만 저장
+    const changed = Object.keys(HOTKEY_ACTIONS).filter((n) => p[n] !== undefined && p[n] !== before[n]);
+    changed.forEach((n) => { if (!registerHotkey(n, p[n])) delete p[n]; });   // 등록돼야만 저장
     let cfg;
     try { cfg = config.update(p); } catch (err) {
-      if (newKey && p.hotkey) registerHotkey(before.hotkey);   // 저장 실패 → 실제 단축키도 원래대로
+      changed.forEach((n) => { if (p[n]) registerHotkey(n, before[n]); });   // 저장 실패 → 실제 단축키도 원래대로
       throw err;
     }
     if (cfg.launchAtLogin !== before.launchAtLogin) app.setLoginItemSettings({ openAtLogin: cfg.launchAtLogin });
@@ -249,7 +261,8 @@ app.whenReady().then(() => {
   createBar();
   createTray();
   // 저장한 키를 지금 못 쓰면(다른 앱이 잠시 사용 중) 이번엔 기본 키로 대신 — 설정 파일은 그대로 둠
-  if (!registerHotkey(config.get().hotkey)) registerHotkey(config.DEFAULT_HOTKEY);
+  if (!registerHotkey('hotkey', config.get().hotkey)) registerHotkey('hotkey', config.DEFAULT_HOTKEY);
+  if (!registerHotkey('hideHotkey', config.get().hideHotkey)) registerHotkey('hideHotkey', config.DEFAULT_HIDE_HOTKEY);
   every(STATS_MS, tickStats);
   every(WEATHER_MS, tickWeather);
   every(AI_MS, tickAi);
@@ -259,13 +272,17 @@ app.whenReady().then(() => {
 
 /** 시험용: DORM_SNAP=막대.png (DORM_SNAP_SETTINGS=설정.png) 로 켜면 6초 뒤 그림과 창 크기를 남김 — 화면에 내 설정이 보이니 공유 주의 */
 async function snapForTest() {
+  // DORM_SNAP_JS: 찍기 전에 막대 화면에서 실행할 시험용 코드(예: 단추 누르기)
+  if (process.env.DORM_SNAP_JS) { await state.bar.webContents.executeJavaScript(process.env.DORM_SNAP_JS); await new Promise((r) => setTimeout(r, 2500)); }
   const img = await state.bar.webContents.capturePage();
   require('fs').writeFileSync(process.env.DORM_SNAP, img.toPNG());
+  const info = { bounds: state.bar.getBounds(), keys: Object.fromEntries(Object.entries(activeKeys).map(([n, k]) => [n, globalShortcut.isRegistered(k)])) };
+  if (process.env.DORM_SNAP_HIDE) { toggleBar(); info.hidden = !state.bar.isVisible(); toggleBar(); info.shownAgain = state.bar.isVisible(); }
+  require('fs').writeFileSync(`${process.env.DORM_SNAP}.json`, JSON.stringify(info));   // 창 크기·단축키 등록 여부(설정 내용은 안 남김)
   if (!process.env.DORM_SNAP_SETTINGS) return;
   openSettings();
   await new Promise((r) => setTimeout(r, 2500));
   if (process.env.DORM_SNAP_SCROLL) await state.settings.webContents.executeJavaScript(`window.scrollTo(0, ${Number(process.env.DORM_SNAP_SCROLL)})`);
   await new Promise((r) => setTimeout(r, 300));
   require('fs').writeFileSync(process.env.DORM_SNAP_SETTINGS, (await state.settings.webContents.capturePage()).toPNG());
-  console.log(JSON.stringify({ bounds: state.bar.getBounds() }));
 }

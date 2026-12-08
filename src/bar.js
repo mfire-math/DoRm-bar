@@ -9,6 +9,7 @@
   function showPage() {
     const { pages, page } = view.cfg;
     document.querySelectorAll('.page').forEach((s) => s.classList.toggle('on', s.dataset.page === pages[page]));
+    document.body.classList.toggle('on-timer', pages[page] === 'timer');
     const many = pages.length > 1;
     ['prev', 'next'].forEach((id) => { $(id).hidden = !many; });
     $('dots').hidden = !many;
@@ -137,6 +138,7 @@
     document.body.classList.toggle('through', cfg.clickThrough);
     $('through').textContent = `${cfg.clickThrough ? '☑' : '☐'} 뚫기`;
     drawCustomPages();
+    window.ClassTimer.configure(cfg.timer);
     showPage();
   }
 
@@ -163,6 +165,10 @@
     turn(e.deltaY > 0 ? 1 : -1);
   }, { passive: true });
 
+  window.ClassTimer.init(fit, () => {
+    const i = view.cfg?.pages.indexOf('timer');
+    if (i >= 0 && i !== view.cfg.page) { view.cfg.page = i; window.dorm.setPage(i); showPage(); }
+  });
   window.dorm.onConfig(applyConfig);
   window.dorm.onMaxWidth((w) => { document.documentElement.style.setProperty('--maxw', `${w}px`); fit(); });
   window.dorm.onData((d) => { view.data = d; if (view.cfg) drawAll(); });

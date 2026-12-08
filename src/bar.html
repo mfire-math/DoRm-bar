@@ -19,6 +19,14 @@
       <span class="item" id="pmBox" hidden>미세 <b id="pm"></b></span>
     </section>
 
+    <section class="page" data-page="timer">
+      <span id="presets"></span>
+      <button class="key" id="timerPlus" title="1분 더">+1</button>
+      <span class="item timer-big"><b id="timerLeft">00:00</b></span>
+      <button class="key" id="timerToggle" title="시작·멈춤">▶</button>
+      <button class="key" id="timerReset" title="처음으로">⟲</button>
+    </section>
+
     <section class="page" data-page="ai">
       <span class="item muted" id="aiEmpty">AI 사용량 없음 · ⚙에서 추가</span>
       <span id="aiList"></span>
@@ -34,6 +42,7 @@
     <span id="customPages"></span>
 
     <button class="nav" id="next" title="다음 페이지">›</button>
+    <button class="nav" id="timerChip" title="타이머로 가기" hidden></button>
     <span class="dots" id="dots"></span>
     <button class="nav" id="capture" title="화면 캡처 → 클립보드">📷</button>
     <!-- 뒤쪽 클릭이 켜져 있어도 여기는 늘 눌림(체크·설정·옮기기) -->
@@ -43,6 +52,7 @@
       <span class="handle" title="끌어서 옮기기">⠿</span>
     </span>
   </div>
+  <script src="timer.js"></script>
   <script src="bar.js"></script>
 </body>
 </html>

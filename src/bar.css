@@ -75,6 +75,14 @@ body.through #bar { border-style: dashed; }
 body.through #bar > :not(#ctrl) { opacity: 0.55; }
 body.through #through { color: var(--accent); }
 
+/* 수업 타이머 */
+.timer-big b { font-size: 16px; font-variant-numeric: tabular-nums; }
+#timerChip { color: var(--fg); font-variant-numeric: tabular-nums; font-size: 13px; }
+body.ring #bar { animation: ring 0.5s steps(2) infinite; }
+body.ring #timerChip, body.ring .timer-big b { color: var(--bad); }
+body.on-timer #timerChip { display: none; }   /* 타이머 페이지에선 큰 숫자가 있으니 칩은 숨김 */
+@keyframes ring { 50% { background: rgba(239, 107, 107, 0.85); } }
+
 /* 아이패드처럼 큰 판 */
 body.pad #bar {
   display: inline-grid; grid-template-columns: auto 1fr auto; grid-template-rows: 1fr auto;
@@ -86,6 +94,12 @@ body.pad .page.on { grid-row: 1; grid-column: 2; display: grid; grid-template-co
 body.pad #next { grid-row: 1; grid-column: 3; }
 body.pad .dots { grid-row: 2; grid-column: 2; justify-content: center; align-self: center; }
 body.pad #capture { grid-row: 2; grid-column: 1; }
+body.pad .page[data-page="timer"].on { grid-template-columns: repeat(4, 1fr); }
+body.pad .page[data-page="timer"] #presets { display: contents; }
+body.pad .timer-big { grid-column: 1 / 5; order: -1; text-align: center; align-items: center; }
+body.pad .timer-big b { font-size: 48px; }
+body.pad .page[data-page="timer"] .key { font-size: 16px; padding: 10px 4px; }
+body.pad #timerChip { grid-row: 2; grid-column: 2; justify-self: start; }
 body.pad #ctrl { grid-row: 2; grid-column: 2 / 4; justify-self: end; border-left: 0; }
 body.pad .item { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; gap: 3px; font-size: 12px; }
 body.pad .item b { font-size: 22px; margin-left: 0; }

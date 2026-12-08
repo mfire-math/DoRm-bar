@@ -17,7 +17,7 @@
     setTimeout(() => tip.remove(), 1500);
   }
 
-  const BUILTIN_PAGES = [['basic', '기본(시계·CPU·메모리·온도·날씨)'], ['ai', 'AI 사용량'], ['music', '음악']];
+  const BUILTIN_PAGES = [['basic', '기본(시계·CPU·메모리·온도·날씨)'], ['timer', '수업 타이머'], ['ai', 'AI 사용량'], ['music', '음악']];
 
   // ── 그리기 ──
   /** 페이지 켜기·끄기 체크(기본 페이지 + 내 단추 페이지들) */
@@ -48,6 +48,9 @@
     $('opacityOut').textContent = `${$('opacity').value}%`;
     $('clickThrough').checked = cfg.clickThrough;
     $('hotkey').value = cfg.hotkey;
+    $('hideHotkey').value = cfg.hideHotkey;
+    $('timerPresets').value = cfg.timer.presets.join(', ');
+    $('timerSound').checked = cfg.timer.sound;
     $('launchAtLogin').checked = cfg.launchAtLogin;
     renderPages();
     $('placeNow').textContent = cfg.weather.name || `${cfg.weather.lat}, ${cfg.weather.lon}`;
@@ -93,12 +96,18 @@
 
   $('clickThrough').addEventListener('change', (e) => save({ clickThrough: e.target.checked }));
   $('launchAtLogin').addEventListener('change', (e) => save({ launchAtLogin: e.target.checked }));
-  $('hotkey').addEventListener('change', async (e) => {
+  /** 단축키 칸: 등록에 실패하면 원래 키로 두고 안내 */
+  [['hotkey', 'hotkeyMsg'], ['hideHotkey', 'hideHotkeyMsg']].forEach(([id, msg]) => $(id).addEventListener('change', async (e) => {
     const want = e.target.value.trim();
-    await save({ hotkey: want });
-    $('hotkeyMsg').hidden = cfg.hotkey === want;
-    $('hotkey').value = cfg.hotkey;
+    await save({ [id]: want });
+    $(msg).hidden = cfg[id] === want;
+    $(id).value = cfg[id];
+  }));
+  $('timerPresets').addEventListener('change', (e) => {
+    const presets = e.target.value.split(/[,\s]+/).map(Number).filter((n) => n > 0);
+    save({ timer: { ...cfg.timer, presets } });
   });
+  $('timerSound').addEventListener('change', (e) => save({ timer: { ...cfg.timer, sound: e.target.checked } }));
 
   async function findPlace() {
     const q = $('place').value.trim();

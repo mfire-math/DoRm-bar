@@ -4,23 +4,28 @@ const path = require('path');
 const { app } = require('electron');
 const { normalizeCombo } = require('./keys');
 
-const BUILTIN_PAGES = ['basic', 'ai', 'music'];
+const BUILTIN_PAGES = ['basic', 'timer', 'ai', 'music'];
 const MAX_CUSTOM_PAGES = 6;
 const MAX_BUTTONS = 30;   // 0.1.0 글자 단축키 한도와 같게(옮길 때 잃지 않게)
 const MAX_URL = 2000;
 const BUTTON_TYPES = ['text', 'key', 'app', 'url'];   // 글자 입력 · 단축키 · 앱/파일/폴더 열기 · 웹 주소
-const DEFAULT_HOTKEY = 'CommandOrControl+Alt+B';
+const DEFAULT_HOTKEY = 'CommandOrControl+Alt+B';        // 뚫기 켜고 끄기
+const DEFAULT_HIDE_HOTKEY = 'CommandOrControl+Alt+H';   // 막대 숨기기(화면 공유할 때)
+const TIMER_PRESETS = [1, 3, 5, 10];   // 분
 
 const DEFAULTS = {
   mode: 'bar',            // bar = 가로 막대, pad = 아이패드처럼 큰 판
   scale: 1,               // 0.6 ~ 2
   opacity: 0.9,           // 0.05 ~ 1
   clickThrough: false,    // 켜면 마우스가 막대를 뚫고 뒤 창을 누름
-  pages: ['basic', 'ai', 'music', 'c0'],   // 켜 둔 페이지(순서대로). c0, c1… = 내 단추 페이지
+  pages: ['basic', 'timer', 'ai', 'music', 'c0'],   // 켜 둔 페이지(순서대로). c0, c1… = 내 단추 페이지
   page: 0,
   pos: null,              // {x, y}
   launchAtLogin: false,
   hotkey: DEFAULT_HOTKEY,
+  hideHotkey: DEFAULT_HIDE_HOTKEY,
+  timer: { presets: TIMER_PRESETS, sound: true },
+  ver: 2,
   weather: { name: '서울', lat: 37.5665, lon: 126.978 },
   custom: [{
     name: 'AI 단축키',
@@ -69,6 +74,13 @@ function migrate(c) {
     c.custom = [{ name: '글자 단축키', buttons: c.snippets.map((s) => ({ ...s, type: 'text', value: s.text })) }];
   }
   if (Array.isArray(c.pages)) c.pages = c.pages.map((p) => (p === 'keys' ? 'c0' : p));
+  // 0.2.0: 새 '수업 타이머' 페이지를 기본 다음에 한 번 켜 줌
+  if ((c.ver || 1) < 2 && Array.isArray(c.pages) && !c.pages.includes('timer')) {
+    const at = c.pages.indexOf('basic') + 1;
+    c.pages.splice(at, 0, 'timer');
+    if (Number.isFinite(c.page) && c.page >= at) c.page += 1;   // 보던 페이지 그대로
+  }
+  c.ver = 2;
   delete c.snippets;
   return c;
 }
@@ -88,6 +100,10 @@ function sanitize(input) {
   out.page = clamp(out.page, 0, out.pages.length - 1, 0) | 0;
   out.pos = out.pos && Number.isFinite(out.pos.x) && Number.isFinite(out.pos.y) ? { x: out.pos.x | 0, y: out.pos.y | 0 } : null;
   out.hotkey = str(out.hotkey, 60) || DEFAULT_HOTKEY;
+  out.hideHotkey = str(out.hideHotkey, 60) || DEFAULT_HIDE_HOTKEY;
+  const presets = (Array.isArray(out.timer?.presets) ? out.timer.presets : TIMER_PRESETS)
+    .map((m) => Math.round(clamp(m, 1, 180, 0))).filter(Boolean).slice(0, 6);
+  out.timer = { presets: presets.length ? presets : TIMER_PRESETS, sound: out.timer?.sound !== false };
   const w = out.weather || {};
   out.weather = { name: str(w.name, 40), lat: clamp(w.lat, -90, 90, DEFAULTS.weather.lat), lon: clamp(w.lon, -180, 180, DEFAULTS.weather.lon) };
   out.ai = {
@@ -117,4 +133,4 @@ function update(patch) {
   return current;
 }
 
-module.exports = { load, update, get: () => current, isProviderName, DEFAULT_HOTKEY, MAX_BUTTONS };
+module.exports = { load, update, get: () => current, isProviderName, DEFAULT_HOTKEY, DEFAULT_HIDE_HOTKEY, MAX_BUTTONS };
