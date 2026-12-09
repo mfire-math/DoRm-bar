@@ -114,10 +114,11 @@
     const label = document.createElement('span');
     label.textContent = r.label;
     row.append(label);
+    if (r.rings?.length) { row.append(...rings(r.rings)); return row; }
     if (r.pct != null) {
       // 동그라미(도넛) 안에 숫자 — 80% 넘으면 노랑, 100%면 빨강
       const m = document.createElement('span');
-      m.className = `ring${r.pct >= 100 ? ' full' : r.pct >= 80 ? ' hi' : ''}`;
+      m.className = `donut${r.pct >= 100 ? ' full' : r.pct >= 80 ? ' hi' : ''}`;
       m.style.setProperty('--p', Math.min(100, Math.max(0, r.pct)));
       m.textContent = Math.round(r.pct);
       m.title = `${Math.round(r.pct)}%`;
@@ -125,6 +126,44 @@
     }
     if (r.text) { const b = document.createElement('b'); b.textContent = r.text; row.append(b); }
     return row;
+  }
+
+  // 겹친 동그라미: 바깥 5시간 · 가운데 주간 · 안쪽 오늘 몫 여유(여유는 적을수록 위험)
+  const RING_R = { h5: 15, week: 10.5, day: 6 };   // 몇 개만 와도 자리는 종류대로
+  const RING_TIP = { h5: '사용', week: '사용', day: '남음' };
+  function ringLevel(g) {
+    const bad = g.k === 'day' ? g.pct <= 0 : g.pct >= 100;
+    const hi = g.k === 'day' ? g.pct < 20 : g.pct >= 80;
+    return bad ? ' bad' : hi ? ' hi' : '';
+  }
+  function rings(list) {
+    const NS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 36 36');
+    svg.classList.add('rings');
+    list.forEach((g) => {
+      const r = RING_R[g.k] || 6;
+      const c = 2 * Math.PI * r;
+      for (const track of g.pct > 0 ? [true, false] : [true]) {   // 0%는 둥근 끝이 점으로 남지 않게 바탕만
+        const el = document.createElementNS(NS, 'circle');
+        el.setAttribute('cx', 18); el.setAttribute('cy', 18); el.setAttribute('r', r);
+        el.setAttribute('class', track ? `trk ${g.k}` : `arc ${g.k}${ringLevel(g)}`);
+        if (!track) el.setAttribute('stroke-dasharray', `${(c * g.pct) / 100} ${c}`);
+        svg.append(el);
+      }
+    });
+    const nums = document.createElement('span');
+    nums.className = 'rnums';
+    nums.append(...list.map((g) => {
+      const n = document.createElement('b');
+      n.className = `${g.k}${ringLevel(g)}`;
+      n.textContent = Math.round(g.pct);
+      return n;
+    }));
+    const tip = list.map((g) => `${g.name} ${Math.round(g.pct)}% ${RING_TIP[g.k] || ''}`).join(' · ');
+    svg.append(Object.assign(document.createElementNS(NS, 'title'), { textContent: tip }));
+    nums.title = tip;
+    return [svg, nums];
   }
 
   function drawAi(rows = []) {

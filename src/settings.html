@@ -82,7 +82,11 @@
   <section>
     <h2>AI 사용량</h2>
     <p class="hint">기본 기능(Claude Code·코덱스·JSON 파일)은 내 컴퓨터 안의 파일만 읽고 인터넷으로 보내지 않습니다.</p>
+    <p class="hint">동그라미는 바깥부터 5시간 · 주간(Claude는 최근 7일) · 오늘 하루 몫 여유(남은 한도 ÷ 남은 날)입니다. Claude 한도는 공식 값이 없어 내가 적은 숫자 기준 어림값입니다.</p>
     <label class="field">Claude Code 기록 폴더(한 줄에 하나)<textarea id="claudeDirs" rows="2"></textarea></label>
+    <div class="field">Claude 한도(만 토큰 · 비우면 글자로만 표시)
+      <div class="row"><label>5시간 <input id="claude5h" type="number" min="0" step="1" style="width:7em"></label>
+      <label>7일 <input id="claudeWeek" type="number" min="0" step="1" style="width:7em"></label></div></div>
     <label class="field">코덱스 기록 폴더(한 줄에 하나 · 비우면 안 봄)<textarea id="codexDirs" rows="2" placeholder="~/.codex"></textarea></label>
     <label class="field">JSON 파일(한 줄에 하나)<textarea id="jsonFiles" rows="2" placeholder="~/my-ai-usage.json"></textarea></label>
     <div class="field">내 제공자 파일(켠 것만 실행)<div id="providers" class="row"></div></div>

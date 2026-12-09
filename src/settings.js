@@ -8,6 +8,7 @@
 
   const save = async (patch) => { cfg = await window.dorm.setConfig(patch); return cfg; };
   const lines = (id) => $(id).value.split('\n').map((s) => s.trim()).filter(Boolean);
+  const man = (id) => Math.max(0, Math.round((+$(id).value || 0) * 1e4));   // 만 토큰 → 토큰
 
   function flash(btn) {
     const tip = document.createElement('span');
@@ -115,6 +116,8 @@
     $('claudeDirs').value = cfg.ai.claudeDirs.join('\n');
     $('codexDirs').value = cfg.ai.codexDirs.join('\n');
     $('jsonFiles').value = cfg.ai.jsonFiles.join('\n');
+    $('claude5h').value = cfg.ai.claude5h ? cfg.ai.claude5h / 1e4 : '';
+    $('claudeWeek').value = cfg.ai.claudeWeek ? cfg.ai.claudeWeek / 1e4 : '';
     renderProviders();
   }
 
@@ -201,7 +204,7 @@
 
   $('saveAi').addEventListener('click', async (e) => {
     const providers = [...document.querySelectorAll('#providers input:checked')].map((b) => b.value);
-    await save({ ai: { claudeDirs: lines('claudeDirs'), codexDirs: lines('codexDirs'), jsonFiles: lines('jsonFiles'), providers } });
+    await save({ ai: { claudeDirs: lines('claudeDirs'), codexDirs: lines('codexDirs'), jsonFiles: lines('jsonFiles'), providers, claude5h: man('claude5h'), claudeWeek: man('claudeWeek') } });
     flash(e.target);
   });
   $('openProviders').addEventListener('click', () => window.dorm.openProviders());

@@ -144,6 +144,8 @@ function sanitize(input) {
     codexDirs: Array.isArray(out.ai?.codexDirs) ? strList(out.ai.codexDirs, 5) : ['~/.codex'],
     jsonFiles: strList(out.ai?.jsonFiles, 10),
     providers: strList(out.ai?.providers, 20).filter(isProviderName),
+    claude5h: Math.round(clamp(out.ai?.claude5h, 0, 1e10, 0)),     // Claude 토큰 한도(내가 정함, 0 = 안 씀)
+    claudeWeek: Math.round(clamp(out.ai?.claudeWeek, 0, 1e11, 0)),
   };
   return out;
 }

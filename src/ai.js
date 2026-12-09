@@ -10,6 +10,8 @@ const { app } = require('electron');
 const { isProviderName } = require('./config');
 
 const FIVE_HOURS = 5 * 3600 * 1000;
+const DAY = 86400000;
+const WEEK = 7 * DAY;
 const fileCache = new Map();   // 경로 → {size, entries:[[시각, 토큰, 중복키]], rest}
 
 const expand = (p) => (p.startsWith('~') ? path.join(os.homedir(), p.slice(1)) : p);
@@ -55,10 +57,18 @@ function readEntries(file, stat) {
   return entries;
 }
 
-function claudeCode(dirs) {
-  const since = Math.min(startOfToday(), Date.now() - FIVE_HOURS);
+/** 오늘 하루 몫 중 남은 %: 남은 한도를 남은 날 수로 나눈 것이 하루 몫 */
+function dayLeftPct(startPct, nowPct, daysLeft) {
+  const share = (100 - startPct) / Math.max(1, daysLeft);
+  if (share <= 0) return 0;
+  return Math.max(0, Math.min(100, ((share - (nowPct - startPct)) / share) * 100));
+}
+
+function claudeCode(dirs, lim = {}) {
+  const h5 = lim.claude5h || 0, wk = lim.claudeWeek || 0;   // 내가 정한 토큰 한도(0 = 안 씀)
+  const since = Math.min(startOfToday(), Date.now() - (wk ? WEEK : FIVE_HOURS));
   const seen = new Set();
-  let today = 0, last5h = 0, found = false;
+  let today = 0, last5h = 0, week = 0, found = false;
   for (const dir of dirs) {
     const root = path.join(expand(dir), 'projects');
     if (!fs.existsSync(root)) continue;
@@ -76,11 +86,23 @@ function claudeCode(dirs) {
           seen.add(key);
           if (t >= startOfToday()) today += tok;
           if (t >= Date.now() - FIVE_HOURS) last5h += tok;
+          if (t >= Date.now() - WEEK) week += tok;
         }
       }
     }
   }
-  return found ? [{ label: 'Claude Code', text: `5시간 ${fmt(last5h)} · 오늘 ${fmt(today)}`, sub: '토큰(내 컴퓨터 기록)' }] : [];
+  if (!found) return [];
+  const text = `5시간 ${fmt(last5h)} · 오늘 ${fmt(today)}`;
+  if (!h5 && !wk) return [{ label: 'Claude Code', text, sub: '토큰(내 컴퓨터 기록)' }];
+  // 한도를 정했으면 동그라미: 5시간 · 최근 7일 · 오늘 몫 여유(7일 한도 ÷ 7) — 내가 적은 한도 기준 어림값
+  const pct = (n, lim) => Math.min(100, (n / lim) * 100);
+  const rings = [];
+  if (h5) rings.push({ k: 'h5', name: '5시간', pct: pct(last5h, h5) });
+  if (wk) {
+    rings.push({ k: 'week', name: '최근 7일', pct: pct(week, wk) });
+    rings.push({ k: 'day', name: '오늘 몫 여유', pct: Math.max(0, 100 - pct(today, wk / 7)) });
+  }
+  return [{ label: 'Claude', rings, sub: `${text}${wk ? ` · 7일 ${fmt(week)}` : ''} (내가 정한 한도 기준)` }];
 }
 
 const TAIL_BYTES = 256 * 1024;
@@ -102,6 +124,8 @@ function codexFiles(dir) {
   return files.sort((a, b) => b[1] - a[1]).map((x) => x[0]);
 }
 
+const findLimits = (o) => (o && typeof o === 'object' ? (o.rate_limits || Object.values(o).map(findLimits).find(Boolean)) : null);
+
 /** 파일 끝부분에서 마지막 rate_limits */
 function lastLimits(file) {
   const size = fs.statSync(file).size;
@@ -110,12 +134,43 @@ function lastLimits(file) {
   for (let i = lines.length - 1; i >= 0; i--) {
     if (!lines[i].includes('"rate_limits"')) continue;
     try {
-      const find = (o) => (o && typeof o === 'object' ? (o.rate_limits || Object.values(o).map(find).find(Boolean)) : null);
-      const r = find(JSON.parse(lines[i]));
+      const r = findLimits(JSON.parse(lines[i]));
       if (r?.primary) return r;
     } catch { /* 잘린 줄 */ }
   }
   return null;
+}
+
+const SAME_RESET_SEC = 3600;   // 같은 주간 기간인지(초기화 시각이 조금씩 흔들려도 같은 기간으로)
+const dayStartCache = new Map();   // 폴더 → {t0: 오늘 0시, resetsAt, v: 그때 주간 사용 %}
+const num = (v) => typeof v === 'number' && Number.isFinite(v);
+
+/** 오늘 0시 직전의 주간 사용 % — 그 기간 기록이 0시 전에 없으면 0(그 전엔 안 씀). 하루에 한 번만 파일을 끝까지 읽음 */
+function weekAtDayStart(dir, files, resetsAt) {
+  const t0 = startOfToday();
+  const hit = dayStartCache.get(dir);
+  if (hit && hit.t0 === t0 && Math.abs(hit.resetsAt - resetsAt) <= SAME_RESET_SEC) return hit.v;
+  let best = null, bestT = -Infinity, failed = false;
+  for (const f of files) {
+    let text;
+    try {
+      if (fs.statSync(f).mtimeMs < t0 - WEEK) continue;
+      text = fs.readFileSync(f, 'utf8');
+    } catch { failed = true; continue; }   // 못 읽는 파일 하나 때문에 전체를 포기하지 않음(대신 다음에 다시 찾음)
+    for (const line of text.split('\n')) {
+      if (!line.includes('"rate_limits"')) continue;
+      try {
+        const j = JSON.parse(line);
+        const t = Date.parse(j.timestamp);
+        const w = findLimits(j)?.secondary;
+        if (!(t < t0) || t <= bestT || !num(w?.resets_at) || !num(w?.used_percent) || Math.abs(w.resets_at - resetsAt) > SAME_RESET_SEC) continue;
+        best = w.used_percent; bestT = t;
+      } catch { /* 잘린 줄 */ }
+    }
+  }
+  const v = num(best) ? best : 0;
+  if (!failed) dayStartCache.set(dir, { t0, resetsAt, v });
+  return v;
 }
 
 /** 한도 기간 이름: 300분 = 5시간, 10080분 = 주간 */
@@ -132,12 +187,25 @@ function codex(dirs) {
   const rows = [];
   for (const dir of dirs) {
     let r = null;
-    for (const f of codexFiles(dir).slice(0, CODEX_MAX_FILES)) { r = lastLimits(f); if (r) break; }   // 한도 기록이 있는 가장 새 파일
+    const all = codexFiles(dir);
+    for (const f of all.slice(0, CODEX_MAX_FILES)) { r = lastLimits(f); if (r) break; }   // 한도 기록이 있는 가장 새 파일
     if (!r) continue;
     const name = dirs.length > 1 ? `Codex(${path.basename(expand(dir))})` : 'Codex';
-    for (const w of [r.primary, r.secondary].filter(Boolean)) {
-      rows.push({ label: `${name} ${windowName(w.window_minutes)}`, pct: nowPct(w), sub: '내 컴퓨터 기록의 마지막 값' });
+    // 동그라미 겹쳐서: 바깥 5시간 · 가운데 주간 · 안쪽 오늘 몫 여유
+    const rings = [{ k: 'h5', name: windowName(r.primary.window_minutes), pct: nowPct(r.primary) }];
+    const w = r.secondary;
+    if (w && num(w.used_percent)) {
+      const used = nowPct(w);
+      rings.push({ k: 'week', name: windowName(w.window_minutes), pct: used });
+      if (w.window_minutes === 10080 && num(w.resets_at) && w.resets_at * 1000 > Date.now()) {
+        let start = 0;
+        // 0시 직전 기록은 오래된 파일에 있을 수 있어 전부(14일)에서 찾음
+        try { start = weekAtDayStart(dir, all, w.resets_at); } catch { /* 못 읽으면 0시 기록 없음으로 */ }
+        const daysLeft = Math.ceil((w.resets_at * 1000 - startOfToday()) / DAY);
+        rings.push({ k: 'day', name: '오늘 몫 여유', pct: dayLeftPct(Math.min(start, used), used, daysLeft) });
+      }
     }
+    rows.push({ label: name, rings, sub: '내 컴퓨터 기록의 마지막 값' });
   }
   return rows;
 }
@@ -192,8 +260,15 @@ async function userProviders(enabledNow) {
   return rows;
 }
 
+const RING_KEYS = ['h5', 'week', 'day'];
+const cleanRings = (list) => (Array.isArray(list) ? list.slice(0, 3)
+  .map((g, i) => ({ k: RING_KEYS.includes(g?.k) ? g.k : RING_KEYS[i], name: String(g?.name ?? '').slice(0, 20), pct: g?.pct == null ? NaN : +g.pct }))   // 종류는 거르기 전 순서로
+  .filter((g) => Number.isFinite(g.pct))
+  .map((g) => ({ ...g, pct: Math.max(0, Math.min(100, g.pct)) })) : []);
+
 const clean = (r) => ({
   label: String(r.label ?? '').slice(0, 30),
+  rings: cleanRings(r.rings),
   pct: Number.isFinite(+r.pct) ? Math.max(0, Math.min(100, +r.pct)) : null,
   text: r.text == null ? '' : String(r.text).slice(0, 60),
   sub: r.sub == null ? '' : String(r.sub).slice(0, 60),
@@ -201,7 +276,7 @@ const clean = (r) => ({
 
 async function readAll(cfg, enabledNow) {
   const rows = [];
-  try { rows.push(...claudeCode(cfg.claudeDirs)); } catch { /* 폴더 없음 */ }
+  try { rows.push(...claudeCode(cfg.claudeDirs, cfg)); } catch { /* 폴더 없음 */ }
   try { rows.push(...codex(cfg.codexDirs || [])); } catch { /* 폴더 없음 */ }
   for (const f of cfg.jsonFiles) rows.push(...jsonFile(f));
   rows.push(...(await userProviders(enabledNow)));
