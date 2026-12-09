@@ -25,7 +25,7 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 .cpage { border: 1px solid var(--line); border-radius: 10px; padding: 8px; margin-bottom: 8px; background: var(--bg); }
 .cpage-head { display: flex; gap: 6px; margin-bottom: 6px; }
 .cpage-head input { flex: 1; font-weight: 700; }
-.snip { display: grid; grid-template-columns: 0.9fr 5.5em 1.4fr 3.6em auto; gap: 6px; align-items: center; margin-bottom: 6px; }
+.snip { display: grid; grid-template-columns: 0.9fr 5.5em 1.4fr 3.6em auto auto; gap: 6px; align-items: center; margin-bottom: 6px; }
 .snip select { font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 5px; }
 .snip .value.recording { border-color: var(--accent); }
 .snip label { font-size: 12px; color: var(--muted); white-space: nowrap; }
@@ -33,3 +33,9 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 select { font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 5px; }
 .num { width: 4.5em; font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 4px 6px; }
 .saved { color: var(--accent); font-size: 12px; margin-left: 6px; }
+
+/* 순서 바꾸기 화살표 */
+.snip .mv { display: inline-flex; gap: 2px; }
+.snip .mv button, .cpage-head .pup, .cpage-head .pdown { padding: 4px 7px; }
+label button.mv { padding: 0 6px; font-size: 12px; line-height: 1.5; color: var(--muted); }
+label button.mv:disabled { opacity: 0.3; cursor: default; }

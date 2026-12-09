@@ -23,7 +23,7 @@
     <h2>막대 자리</h2>
     <label><input type="checkbox" id="magnet"> 자석: 화면 가장자리 가까이 놓으면 착 붙기</label>
     <label><input type="checkbox" id="autoHide"> 위·아래에 붙였을 때 자동 숨기기(마우스를 대면 나타남)</label>
-    <p class="hint">맥은 메뉴 막대 바로 아래, 윈도우는 작업 표시줄 바로 위까지 붙습니다. 숨으면 가장자리에 얇은 줄만 남고, 타이머가 끝나면 저절로 나타납니다.</p>
+    <p class="hint">맥은 메뉴 막대 바로 아래와 메뉴 막대 위, 윈도우는 작업 표시줄 바로 위까지 붙습니다(메뉴 막대 위에선 자동 숨기기 안 함). 숨으면 가장자리에 얇은 줄만 남고, 타이머가 끝나면 저절로 나타납니다.</p>
   </section>
 
   <section>
@@ -33,7 +33,7 @@
       <select id="worldTz"></select>
     </label>
     <label class="field">메모 한 줄(막대에 늘 보임)<input id="memo" maxlength="60" placeholder="예: 3교시 끝나고 가정통신문 걷기"></label>
-    <p class="hint">켠 순서대로 막대에 놓입니다. 순서를 바꾸려면 끄고 다시 켜면 맨 뒤로 갑니다.</p>
+    <p class="hint">켠 칸은 앞에서부터 이 순서대로 막대에 놓입니다. ‹ ›로 순서를 바꿉니다.</p>
   </section>
 
   <section>
@@ -62,7 +62,7 @@
   <section>
     <h2>페이지</h2>
     <div class="row" id="pages"></div>
-    <p class="hint">막대에서 ‹ › 단추나 마우스 휠로 넘깁니다.</p>
+    <p class="hint">켠 페이지 옆 ‹ ›로 순서를 바꿉니다. 막대에서는 ‹ › 단추나 마우스 휠로 넘깁니다.</p>
   </section>
 
   <section>
@@ -74,7 +74,7 @@
 
   <section>
     <h2>내 단추</h2>
-    <p class="hint">페이지마다 단추를 넣어 스트림덱처럼 씁니다. 종류: <b>글자</b>(앞 창에 입력) · <b>단축키</b>(칸을 누르고 키 조합을 누르면 기록) · <b>열기</b>(앱·파일·폴더) · <b>웹 주소</b>. 맥은 글자·단축키에 손쉬운 사용 권한이 필요합니다.</p>
+    <p class="hint">페이지마다 단추를 넣어 스트림덱처럼 씁니다. 종류: <b>글자</b>(앞 창에 입력) · <b>단축키</b>(칸을 누르고 키 조합을 누르면 기록) · <b>열기</b>(앱·파일·폴더) · <b>웹 주소</b>. 맥은 글자·단축키에 손쉬운 사용 권한이 필요합니다. ↑↓로 단추·페이지 순서를 바꾸고 '내 단추 저장'을 누르세요.</p>
     <div id="customPages"></div>
     <div class="row"><button id="addPage">+ 페이지 추가</button><button id="saveCustom" class="primary">내 단추 저장</button></div>
   </section>

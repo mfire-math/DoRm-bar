@@ -1,6 +1,7 @@
 // 설정 창 — 내 단추 페이지 편집(글자·단축키·열기·웹 주소)
 window.ButtonEditor = (() => {
   const MAX_BUTTONS = 30;
+  const MAX_PAGES = 6;   // config.js MAX_CUSTOM_PAGES와 같게(넘으면 저장할 때 뒤쪽이 잘림)
   const TYPES = [['text', '글자'], ['key', '단축키'], ['app', '열기'], ['url', '웹 주소']];
   const PLACEHOLDER = { text: '넣을 글자', key: '여기를 누르고 키 조합 누르기(Tab은 다음 칸)', app: '앱·파일·폴더(오른쪽 📂)', url: 'https://…' };
   const CODE_NAMES = {
@@ -25,12 +26,13 @@ window.ButtonEditor = (() => {
   function buttonRow(b = { label: '', type: 'text', value: '', enter: true }) {
     const row = document.createElement('div');
     row.className = 'snip';
-    row.innerHTML = '<input class="label" placeholder="단추 이름"><select class="type"></select><input class="value"><span class="extra"></span><button class="del" title="지우기">✕</button>';
+    row.innerHTML = '<input class="label" placeholder="단추 이름"><select class="type"></select><input class="value"><span class="extra"></span><span class="mv"><button class="up" title="위로">↑</button><button class="down" title="아래로">↓</button></span><button class="del" title="지우기">✕</button>';
     const sel = row.querySelector('.type');
     TYPES.forEach(([v, t]) => sel.add(new Option(t, v, false, v === b.type)));
     row.querySelector('.label').value = b.label;
     row.querySelector('.value').value = b.value;
     row.querySelector('.del').addEventListener('click', () => row.remove());
+    moveButtons(row, row.querySelector('.up'), row.querySelector('.down'));
     sel.addEventListener('change', () => { row.querySelector('.value').value = ''; setupType(row, { enter: true }); });
     setupType(row, b);
     return row;
@@ -66,11 +68,17 @@ window.ButtonEditor = (() => {
     if (combo) input.value = combo;
   }, true);
 
+  /** ↑↓: 같은 목록 안에서 한 칸 위·아래로(저장할 때 이 순서대로 저장됨) */
+  function moveButtons(el, up, down) {
+    up.addEventListener('click', () => { const p = el.previousElementSibling; if (p) p.before(el); });
+    down.addEventListener('click', () => { const n = el.nextElementSibling; if (n) n.after(el); });
+  }
+
   function pageBox(pg, orig) {
     const box = document.createElement('div');
     box.className = 'cpage';
     box.dataset.orig = orig;   // 원래 몇 번째 페이지였는지(켜 둔 페이지 목록을 맞추려고)
-    box.innerHTML = '<div class="cpage-head"><input class="pname" placeholder="페이지 이름"><button class="addBtn">+ 단추</button><button class="delPage" title="페이지 지우기">🗑</button></div><div class="rows"></div>';
+    box.innerHTML = '<div class="cpage-head"><input class="pname" placeholder="페이지 이름"><button class="addBtn">+ 단추</button><button class="pup" title="페이지 위로">↑</button><button class="pdown" title="페이지 아래로">↓</button><button class="delPage" title="페이지 지우기">🗑</button></div><div class="rows"></div>';
     box.querySelector('.pname').value = pg.name;
     box.querySelector('.rows').append(...pg.buttons.map(buttonRow));
     box.querySelector('.addBtn').addEventListener('click', () => {
@@ -79,6 +87,7 @@ window.ButtonEditor = (() => {
       rows.append(buttonRow());
     });
     box.querySelector('.delPage').addEventListener('click', () => box.remove());
+    moveButtons(box, box.querySelector('.pup'), box.querySelector('.pdown'));
     return box;
   }
 
@@ -88,6 +97,7 @@ window.ButtonEditor = (() => {
 
   function addPage(container) {
     const n = container.querySelectorAll('.cpage').length + 1;
+    if (n > MAX_PAGES) { alert(`내 단추 페이지는 ${MAX_PAGES}개까지예요.`); return; }
     container.append(pageBox({ name: `내 단추 ${n}`, buttons: [] }, ''));
   }
 

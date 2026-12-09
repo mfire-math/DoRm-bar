@@ -401,6 +401,15 @@ async function snapForTest() {
   if (!process.env.DORM_SNAP_SETTINGS) return;
   openSettings();
   await new Promise((r) => setTimeout(r, 2500));
+  // DORM_SNAP_SETTINGS_JS: 설정 창에서 실행할 시험 코드(실제로 저장되니 설정 파일을 미리 복사해 둘 것) — 결과는 json의 settingsJs
+  if (process.env.DORM_SNAP_SETTINGS_JS) {
+    let r = null;
+    try { r = await state.settings.webContents.executeJavaScript(process.env.DORM_SNAP_SETTINGS_JS); } catch (err) { r = { error: String(err) }; }
+    await new Promise((res) => setTimeout(res, 1500));
+    const p = `${process.env.DORM_SNAP}.json`, j = JSON.parse(require('fs').readFileSync(p, 'utf8'));
+    j.settingsJs = r ?? null; j.after = { items: config.get().items, pages: config.get().pages, custom: config.get().custom.map((c) => c.buttons.map((b) => b.label)) };
+    require('fs').writeFileSync(p, JSON.stringify(j));
+  }
   if (process.env.DORM_SNAP_SCROLL) await state.settings.webContents.executeJavaScript(`window.scrollTo(0, ${Number(process.env.DORM_SNAP_SCROLL)})`);
   await new Promise((r) => setTimeout(r, 300));
   require('fs').writeFileSync(process.env.DORM_SNAP_SETTINGS, (await state.settings.webContents.capturePage()).toPNG());

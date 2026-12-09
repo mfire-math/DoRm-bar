@@ -17,5 +17,5 @@
 
 ## 실행·시험
 - `npm install` → `npm start`
-- 화면 저장 시험: `DORM_SNAP=막대.png npx electron .` → 6초 뒤 그림과 `막대.png.json`(창 크기·단축키 등록 여부). `DORM_SNAP_SETTINGS=설정.png`(설정 창), `DORM_SNAP_JS="…"`(찍기 전 막대에서 실행), `DORM_SNAP_HIDE=1`(숨기기 시험), `DORM_SNAP_MOVE="x,y;x,y"`(그 자리로 옮긴 뒤 실제 자리 기록 — 자석 시험), `DORM_SNAP_MENU=1`(오른쪽 클릭 메뉴 띄우기). 화면에 내 설정이 보이니 공유할 때 주의
+- 화면 저장 시험: `DORM_SNAP=막대.png npx electron .` → 6초 뒤 그림과 `막대.png.json`(창 크기·단축키 등록 여부). `DORM_SNAP_SETTINGS=설정.png`(설정 창), `DORM_SNAP_JS="…"`(찍기 전 막대에서 실행), `DORM_SNAP_HIDE=1`(숨기기 시험), `DORM_SNAP_MOVE="x,y;x,y"`(그 자리로 옮긴 뒤 실제 자리 기록 — 자석 시험), `DORM_SNAP_MENU=1`(오른쪽 클릭 메뉴 띄우기), `DORM_SNAP_SETTINGS_JS="…"`(설정 창에서 실행 — 실제로 저장되니 설정 파일을 먼저 복사해 둘 것). 화면에 내 설정이 보이니 공유할 때 주의
 - 설치 파일: `npm run dist:mac`(맥에서), `npm run dist:win`

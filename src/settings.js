@@ -22,46 +22,59 @@
     ['Asia/Dubai', '두바이'], ['Europe/London', '런던'], ['Europe/Paris', '파리'], ['Europe/Berlin', '베를린'], ['America/New_York', '뉴욕'],
     ['America/Chicago', '시카고'], ['America/Los_Angeles', 'LA'], ['America/Sao_Paulo', '상파울루'], ['Australia/Sydney', '시드니'], ['Pacific/Auckland', '오클랜드']];
 
-  /** 기본 페이지 칸 켜기·끄기(켠 순서 = 막대 순서) */
-  let localItems = null;
-  function renderItems() {
-    $('items').replaceChildren(...Object.entries(ITEM_NAMES).map(([k, name]) => {
+  /** 켜기·끄기 + 순서 목록: 켠 것은 막대 순서대로 앞에(‹ ›로 옮김), 끈 것은 뒤에 */
+  function chipList(el, all, chosen, change) {
+    const name = Object.fromEntries(all);
+    chosen = chosen.filter((id) => id in name);   // 목록에 없는 것은 빼고 순서를 셈
+    const ids = [...chosen, ...all.map(([id]) => id).filter((id) => !chosen.includes(id))];
+    el.replaceChildren(...ids.map((id) => {
       const label = document.createElement('label');
       const box = document.createElement('input');
       box.type = 'checkbox';
-      box.checked = cfg.items.includes(k);
-      box.addEventListener('change', () => {
-        // 내가 누른 결과를 이 창에서 이어 가며 통째로 보냄(저장 응답이 늦게 와도 마지막 것이 남음)
-        const now = localItems || cfg.items;
-        localItems = box.checked ? [...now.filter((x) => x !== k), k] : now.filter((x) => x !== k);
-        save({ items: localItems }).catch(() => { localItems = null; render(); });   // 실패하면 저장된 것으로 되돌림
-      });
-      label.append(box, ` ${name}`);
+      box.value = id;
+      box.checked = chosen.includes(id);
+      box.addEventListener('change', () => change(box.checked ? [...chosen, id] : chosen.filter((x) => x !== id)));
+      label.append(box, ` ${name[id]}`);
+      if (box.checked) {
+        const i = chosen.indexOf(id);
+        const arrow = (d, text, title) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'mv';
+          btn.textContent = text;
+          btn.title = title;
+          btn.disabled = chosen[i + d] === undefined;
+          btn.addEventListener('click', (e) => { e.preventDefault(); const n = [...chosen]; [n[i], n[i + d]] = [n[i + d], n[i]]; change(n); });
+          return btn;
+        };
+        label.append(arrow(-1, '‹', '앞으로'), arrow(1, '›', '뒤로'));
+      }
       return label;
     }));
+  }
+
+  /** 누른 결과를 이 창에서 이어 가며 통째로 보냄(저장 응답이 늦게 와도 마지막 것이 남음). 같아지면 저장된 값을 따름 */
+  const local = { items: null, pages: null };
+  function saveList(key, list, extra = {}) {
+    local[key] = list;
+    render();
+    save({ [key]: list, ...extra })
+      .then(() => { if (local[key] === list) { local[key] = null; render(); } })   // 그 뒤로 더 안 눌렀으면 저장된 값(보정된 값 포함)을 보여 줌
+      .catch(() => { if (local[key] === list) { local[key] = null; render(); } });   // 실패하면 저장된 것으로 되돌림(뒤에 누른 것이 저장 중이면 그것을 기다림)
+  }
+
+  /** 기본 페이지 칸 켜기·끄기·순서 */
+  function renderItems() {
+    chipList($('items'), Object.entries(ITEM_NAMES), local.items || cfg.items, (n) => saveList('items', n));
   }
 
   const BUILTIN_PAGES = [['basic', '기본(고른 칸들)'], ['timer', '수업 타이머'], ['ai', 'AI 사용량'], ['music', '음악']];
 
   // ── 그리기 ──
-  /** 페이지 켜기·끄기 체크(기본 페이지 + 내 단추 페이지들) */
+  /** 페이지 켜기·끄기·순서(기본 페이지 + 내 단추 페이지들) */
   function renderPages() {
     const all = [...BUILTIN_PAGES, ...cfg.custom.map((p, i) => [`c${i}`, `내 단추: ${p.name}`])];
-    $('pages').replaceChildren(...all.map(([id, name]) => {
-      const label = document.createElement('label');
-      const box = document.createElement('input');
-      box.type = 'checkbox';
-      box.value = id;
-      box.checked = cfg.pages.includes(id);
-      box.addEventListener('change', savePages);
-      label.append(box, ` ${name}`);
-      return label;
-    }));
-  }
-
-  function savePages() {
-    const pages = [...document.querySelectorAll('#pages input')].filter((x) => x.checked).map((x) => x.value);
-    save({ pages, page: 0 });
+    chipList($('pages'), all, local.pages || cfg.pages, (n) => saveList('pages', n, { page: 0 }));
   }
 
   function render() {
@@ -163,10 +176,18 @@
 
   $('addPage').addEventListener('click', () => window.ButtonEditor.addPage($('customPages')));
   $('saveCustom').addEventListener('click', async (e) => {
-    await save({ ...window.ButtonEditor.collect($('customPages'), cfg.pages), page: 0 });
-    window.ButtonEditor.render($('customPages'), cfg.custom);   // 저장하며 걸러진 것(잘못된 주소 등)을 보여 줌
-    flash(e.target);
+    if (e.target.disabled) return;
+    e.target.disabled = true;   // 저장이 끝날 때까지 한 번만(연달아 누르면 옛 순서로 덮어쓸 수 있음)
+    try { await saveCustom(e.target); } finally { e.target.disabled = false; }
   });
+  async function saveCustom(btn) {
+    const base = local.pages || cfg.pages;   // 방금 바꾼 페이지 순서가 아직 저장 중이어도 잃지 않게
+    local.pages = null;   // 저장 뒤엔 페이지가 늘고 줄 수 있으니 저장된 목록을 따름
+    $('pages').inert = true;   // 저장하며 페이지 번호가 바뀌니, 새 목록을 그릴 때까지 페이지 목록은 못 누르게
+    try { await save({ ...window.ButtonEditor.collect($('customPages'), base), page: 0 }); } finally { $('pages').inert = false; renderPages(); }
+    window.ButtonEditor.render($('customPages'), cfg.custom);   // 저장하며 걸러진 것(잘못된 주소 등)을 보여 줌
+    flash(btn);
+  }
 
   $('saveAi').addEventListener('click', async (e) => {
     const providers = [...document.querySelectorAll('#providers input:checked')].map((b) => b.value);
