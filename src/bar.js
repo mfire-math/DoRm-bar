@@ -204,9 +204,13 @@
   // 통과 중에도 마우스 움직임은 들어옴 → 조종 칸 위에 있을 때만 막대가 눌리게 해 달라고 알림
   let overCtrl = false;
   document.addEventListener('mousemove', (e) => {
-    const now = !!e.target.closest?.('#ctrl');
+    // 손잡이 둘레(끌기 영역 밖)에서 미리 통과를 풂. 바깥쪽(왼·위)은 8px, 단추가 있는 안쪽(오른·아래)은 단추에 안 닿게 3px
+    const g = $('grip').getBoundingClientRect();
+    const nearGrip = e.clientX >= g.left - 8 && e.clientX <= g.right + 3 && e.clientY >= g.top - 8 && e.clientY <= g.bottom + 3;
+    const now = nearGrip || !!e.target.closest?.('#ctrl');
     if (now !== overCtrl) { overCtrl = now; window.dorm.hoverCtrl(now); }
   });
+  document.addEventListener('contextmenu', (e) => { e.preventDefault(); window.dorm.barMenu(); });   // 오른쪽 클릭: 크기·투명도 등 바로 바꾸기
   document.addEventListener('mouseleave', () => { if (overCtrl) { overCtrl = false; window.dorm.hoverCtrl(false); } });
   document.querySelectorAll('[data-media]').forEach((b) => b.addEventListener('click', () => window.dorm.media(b.dataset.media)));
   let lastWheel = 0;

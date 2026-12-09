@@ -29,15 +29,17 @@ function createBar() {
     frame: false, transparent: true, resizable: false, hasShadow: false,
     alwaysOnTop: true, skipTaskbar: true,
     focusable: false,                     // 눌러도 앞 창의 포커스를 안 뺏음(글자 입력이 앞 창으로 가게)
-    ...(IS_MAC ? { type: 'panel' } : {}),
+    // 맥: 다른 앱을 쓰다 눌러도 첫 클릭이 바로 눌리게 / 메뉴 막대 위에도 놓을 수 있게(테두리 없는 창은 이 옵션이면 맥이 자리를 안 고침)
+    ...(IS_MAC ? { type: 'panel', acceptFirstMouse: true, enableLargerThanScreen: true } : {}),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, backgroundThrottling: false },   // 숨겨도 타이머가 제때 울리게
   });
-  win.setAlwaysOnTop(true, 'floating');
+  win.setAlwaysOnTop(true, IS_MAC ? 'status' : 'floating');   // 맥: 메뉴 막대 위에 겹쳐 둬도 가려지지 않게
   if (IS_MAC) win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
   win.loadFile(path.join(__dirname, 'bar.html'));
   blockNavigation(win);
   win.webContents.on('did-finish-load', () => { applyLook(); push(); });
   win.once('ready-to-show', () => { placeBar(win, cfg.pos); win.showInactive(); });
+  win.on('system-context-menu', (e) => e.preventDefault());   // 윈도우: 손잡이 오른쪽 클릭에 시스템 메뉴 대신 화면 쪽 contextmenu로(거기서 막대 메뉴를 엶)
   win.on('moved', () => {
     if (state.collapsed) return;   // 접고 펴느라 움직인 것은 저장 안 함
     keepOnScreen(win);
@@ -56,10 +58,16 @@ function placeBar(win, pos) {
   win.setPosition(Math.round(a.x + (a.width - w) / 2), a.y);   // 위쪽 가장자리에 붙여서 시작
 }
 
-/** 창이 걸친 화면의 작업 영역 안으로 끌어들임(손잡이·단추가 화면 밖에 남지 않게) */
+/** 막대를 둘 수 있는 곳: 맥은 화면 전체(메뉴 막대 위에 겹쳐 둬도 됨), 윈도우는 작업 표시줄 뺀 곳 */
+function roomFor(b) {
+  const d = screen.getDisplayMatching(b);
+  return IS_MAC ? d.bounds : d.workArea;
+}
+
+/** 창이 걸친 화면 안으로 끌어들임(손잡이·단추가 화면 밖에 남지 않게) */
 function keepOnScreen(win) {
   const b = win.getBounds();
-  const a = screen.getDisplayMatching(b).workArea;
+  const a = roomFor(b);
   const x = Math.min(Math.max(b.x, a.x), a.x + Math.max(0, a.width - b.width));
   const y = Math.min(Math.max(b.y, a.y), a.y + Math.max(0, a.height - b.height));
   if (x !== b.x || y !== b.y) win.setPosition(x, y);
@@ -69,24 +77,34 @@ function keepOnScreen(win) {
 const SNAP_PX = 24;   // 가장자리에서 이만큼 안으로 끌어 놓으면 착 붙음
 const STRIP_PX = 6;   // 자동 숨기기 때 남는 줄 두께
 
-/** 작업 영역(메뉴 막대·작업 표시줄 뺀 곳) 가장자리 가까이 놓이면 딱 붙임 */
+/** 붙을 수 있는 선: 작업 영역 가장자리(메뉴 막대 아래·작업 표시줄 위)와, 맥은 화면 맨 끝(메뉴 막대 위·독 위)도 */
+function edgeLines(b) {
+  const d = screen.getDisplayMatching(b), rs = IS_MAC ? [d.workArea, d.bounds] : [d.workArea];
+  return {
+    top: rs.map((r) => r.y), bottom: rs.map((r) => r.y + r.height),
+    left: rs.map((r) => r.x), right: rs.map((r) => r.x + r.width),
+  };
+}
+/** 가까운(SNAP_PX 안) 선 중 제일 가까운 것, 없으면 null */
+const nearest = (v, lines, px) => lines.reduce((best, l) => (Math.abs(v - l) <= px && (best === null || Math.abs(v - l) < Math.abs(v - best)) ? l : best), null);
+
+/** 가장자리 가까이 놓이면 딱 붙임 */
 function snapToEdge(win) {
   const b = win.getBounds();
-  const a = screen.getDisplayMatching(b).workArea;
-  const near = (v, edge) => Math.abs(v - edge) <= SNAP_PX;
-  let { x, y } = b;
-  if (near(b.y, a.y)) y = a.y;
-  else if (near(b.y + b.height, a.y + a.height)) y = a.y + a.height - b.height;
-  if (near(b.x, a.x)) x = a.x;
-  else if (near(b.x + b.width, a.x + a.width)) x = a.x + a.width - b.width;
+  const e = edgeLines(b);
+  let { x, y } = b, l;
+  if ((l = nearest(b.y, e.top, SNAP_PX)) !== null) y = l;
+  else if ((l = nearest(b.y + b.height, e.bottom, SNAP_PX)) !== null) y = l - b.height;
+  if ((l = nearest(b.x, e.left, SNAP_PX)) !== null) x = l;
+  else if ((l = nearest(b.x + b.width, e.right, SNAP_PX)) !== null) x = l - b.width;
   if (x !== b.x || y !== b.y) win.setPosition(x, y);
 }
 
 /** 위·아래 가장자리에 붙어 있으면 'top'·'bottom' */
 function dockedEdge(b) {
-  const a = screen.getDisplayMatching(b).workArea;
-  if (Math.abs(b.y - a.y) <= 1) return 'top';
-  if (Math.abs(b.y + b.height - (a.y + a.height)) <= 1) return 'bottom';
+  const e = edgeLines(b);
+  if (nearest(b.y, e.top, 1) !== null) return 'top';
+  if (nearest(b.y + b.height, e.bottom, 1) !== null) return 'bottom';
   return null;
 }
 
@@ -98,13 +116,15 @@ function setCollapsed(on) {
     const b = win.getBounds();
     const edge = config.get().dock.autoHide && dockedEdge(b);
     if (!edge) return;
+    // 메뉴 막대·독 위(화면 맨 끝)에 붙인 막대는 안 접음: 메뉴를 누르려고 마우스를 대면 펴져서 메뉴를 가리니까
     const a = screen.getDisplayMatching(b).workArea;
+    if (edge === 'top' ? b.y < a.y : b.y + b.height > a.y + a.height) return;
     state.collapsed = { edge, full: b };
     win.webContents.send('collapsed', true);
     win.setBounds({ x: b.x, y: edge === 'top' ? a.y : a.y + a.height - STRIP_PX, width: b.width, height: STRIP_PX });
   } else {
     const { edge, full } = state.collapsed;
-    const a = screen.getDisplayMatching(full).workArea;
+    const a = screen.getDisplayMatching(full).workArea;   // 접힌 동안 작업 표시줄이 바뀌었어도 지금 가장자리에 맞춤
     win.setBounds({ ...full, y: edge === 'top' ? a.y : a.y + a.height - full.height });
     state.collapsed = null;
     win.webContents.send('collapsed', false);
@@ -165,11 +185,40 @@ function updateTray() {
   state.tray.setContextMenu(Menu.buildFromTemplate([
     { label: `통과(뒤 창 클릭)  ${keyLabel(cfg.hotkey)}`, type: 'checkbox', checked: cfg.clickThrough, click: toggleClickThrough },
     { label: `막대 보이기  ${keyLabel(cfg.hideHotkey)}`, type: 'checkbox', checked: !!state.bar?.isVisible(), click: toggleBar },
-    { label: '위치 처음으로', click: () => { setCollapsed(false); config.update({ pos: null }); placeBar(state.bar, null); } },
+    { label: '위치 처음으로', click: resetPos },
     { type: 'separator' },
     { label: '설정…', click: openSettings },
     { label: '끝내기', click: () => app.quit() },
   ]));
+}
+
+function resetPos() { setCollapsed(false); config.update({ pos: null }); placeBar(state.bar, null); }
+
+/** 막대 오른쪽 클릭 메뉴: 설정 창을 안 열고 크기·투명도·모양 등을 바로 바꿈 */
+function showBarMenu() {
+  const cfg = config.get();
+  const set = (patch) => {
+    try { config.update(patch); } catch { return; }   // 저장 못 하면 그대로
+    if (!config.get().dock.autoHide) setCollapsed(false);
+    applyLook();
+    sendSettings();
+  };
+  const pick = (label, checked, patch) => ({ label, type: 'radio', checked, click: () => set(patch) });
+  const pct = (v) => Math.round(v * 100);
+  Menu.buildFromTemplate([
+    { label: `크기 ${pct(cfg.scale)}%`, submenu: [60, 80, 100, 120, 140, 160, 200].map((p) => pick(`${p}%`, pct(cfg.scale) === p, { scale: p / 100 })) },
+    { label: `투명도 ${pct(cfg.opacity)}%`, submenu: [100, 90, 80, 70, 60, 50, 40, 30].map((p) => pick(`${p}%${p === 100 ? ' (안 비침)' : ''}`, pct(cfg.opacity) === p, { opacity: p / 100 })) },
+    { label: '모양', submenu: [pick('가로 막대', cfg.mode === 'bar', { mode: 'bar' }), pick('큰 판', cfg.mode === 'pad', { mode: 'pad' })] },
+    { type: 'separator' },
+    { label: `통과(뒤 창 클릭)  ${keyLabel(cfg.hotkey)}`, type: 'checkbox', checked: cfg.clickThrough, click: toggleClickThrough },
+    { label: '자석 붙이기', type: 'checkbox', checked: cfg.dock.magnet, click: () => set({ dock: { ...cfg.dock, magnet: !cfg.dock.magnet } }) },
+    { label: '자동 숨기기(위·아래에 붙였을 때)', type: 'checkbox', checked: cfg.dock.autoHide, click: () => set({ dock: { ...cfg.dock, autoHide: !cfg.dock.autoHide } }) },
+    { label: `막대 숨기기  ${keyLabel(cfg.hideHotkey)}`, click: toggleBar },
+    { label: '위치 처음으로', click: resetPos },
+    { type: 'separator' },
+    { label: '설정…', click: openSettings },
+    { label: '끝내기', click: () => app.quit() },
+  ]).popup({ window: state.bar });
 }
 
 function toggleClickThrough() { setClickThrough(!config.get().clickThrough); }
@@ -290,6 +339,7 @@ function registerIpc() {
   ipcMain.on('settings', guard(fromBar, openSettings));
   ipcMain.on('providers', guard(fromSettings, () => shell.openPath(ai.ensureProvidersDir())));
   ipcMain.on('capture', guard(fromBar, actions.capture));
+  ipcMain.on('bar-menu', guard(fromBar, showBarMenu));
   ipcMain.on('through', guard(fromBar, (_e, on) => setClickThrough(on)));
   ipcMain.on('collapse', guard(fromBar, (_e, on) => setCollapsed(!!on)));
   ipcMain.on('hover-ctrl', guard(fromBar, (_e, on) => { state.overCtrl = !!on; applyMouse(); }));
@@ -305,7 +355,7 @@ function resizeBar(w, h) {
   const a = screen.getDisplayMatching(before).workArea;
   const edge = dockedEdge(before);
   win.setContentSize(Math.min(Math.ceil(w * z), a.width), Math.min(Math.ceil(h * z), a.height));
-  if (edge === 'bottom') { const b = win.getBounds(); win.setPosition(b.x, a.y + a.height - b.height); }   // 아래에 붙었으면 아래쪽 기준으로
+  if (edge === 'bottom') { const b = win.getBounds(); win.setPosition(b.x, before.y + before.height - b.height); }   // 아래에 붙었으면 아래쪽 기준으로
   keepOnScreen(win);
 }
 
@@ -335,6 +385,17 @@ async function snapForTest() {
   const img = await state.bar.webContents.capturePage();
   require('fs').writeFileSync(process.env.DORM_SNAP, img.toPNG());
   const info = { bounds: state.bar.getBounds(), keys: Object.fromEntries(Object.entries(activeKeys).map(([n, k]) => [n, globalShortcut.isRegistered(k)])) };
+  // DORM_SNAP_MOVE="x,y;x,y…": 그 자리로 옮긴 뒤(끌어 놓은 것처럼) 실제 자리를 남김 — 자석·메뉴 막대 위 시험
+  if (process.env.DORM_SNAP_MOVE) {
+    info.moves = [];
+    for (const xy of process.env.DORM_SNAP_MOVE.split(';')) {
+      const [x, y] = xy.split(',').map(Number);
+      state.bar.setPosition(x, y); state.bar.emit('moved');
+      await new Promise((r) => setTimeout(r, 300));
+      info.moves.push({ to: [x, y], got: state.bar.getBounds(), edge: dockedEdge(state.bar.getBounds()) });
+    }
+  }
+  if (process.env.DORM_SNAP_MENU) { showBarMenu(); await new Promise((r) => setTimeout(r, 4000)); }
   if (process.env.DORM_SNAP_HIDE) { toggleBar(); info.hidden = !state.bar.isVisible(); toggleBar(); info.shownAgain = state.bar.isVisible(); }
   require('fs').writeFileSync(`${process.env.DORM_SNAP}.json`, JSON.stringify(info));   // 창 크기·단축키 등록 여부(설정 내용은 안 남김)
   if (!process.env.DORM_SNAP_SETTINGS) return;

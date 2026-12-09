@@ -17,6 +17,7 @@ contextBridge.exposeInMainWorld('dorm', {
   openProviders: () => ipcRenderer.send('providers'),
   listProviders: () => ipcRenderer.invoke('providers:list'),
   capture: () => ipcRenderer.send('capture'),
+  barMenu: () => ipcRenderer.send('bar-menu'),
   setThrough: (on) => ipcRenderer.send('through', on),
   hoverCtrl: (on) => ipcRenderer.send('hover-ctrl', on),
   collapse: (on) => ipcRenderer.send('collapse', on),

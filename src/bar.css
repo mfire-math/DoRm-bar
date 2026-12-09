@@ -30,6 +30,10 @@ body {
   border-radius: 10px;
 }
 .handle { -webkit-app-region: drag; cursor: grab; color: var(--muted); padding: 0 4px; font-size: 15px; }
+/* 왼쪽 끝 손잡이(옛 위젯막대처럼 넓게): 점무늬 칸을 잡고 끌면 옮겨짐 */
+.grip { -webkit-app-region: drag; cursor: grab; width: 14px; height: 26px; margin-right: 1px; border-radius: 5px;
+  background: radial-gradient(var(--muted) 1.2px, transparent 1.5px) 1px 1px / 6px 6px; opacity: 0.75; }
+.grip:hover { background-color: rgba(255, 255, 255, 0.08); opacity: 1; }
 button {
   font: inherit; color: inherit; background: none; border: 0; cursor: pointer;
   border-radius: 6px; padding: 3px 6px;
@@ -72,7 +76,7 @@ button:active { background: var(--press); transform: scale(0.94); }
 
 /* 마우스가 통과하는 중: 테두리를 점선으로, 눌리지 않는 부분은 흐리게 */
 body.through #bar { border-style: dashed; }
-body.through #bar > :not(#ctrl) { opacity: 0.55; }
+body.through #bar > :not(#ctrl):not(.grip) { opacity: 0.55; }
 body.through #through { color: var(--accent); }
 
 /* 기본 페이지에서 끈 칸 */
@@ -96,22 +100,23 @@ body.on-timer #timerChip { display: none; }   /* 타이머 페이지에선 큰 �
 
 /* 아이패드처럼 큰 판 */
 body.pad #bar {
-  display: inline-grid; grid-template-columns: auto 1fr auto; grid-template-rows: 1fr auto;
+  display: inline-grid; grid-template-columns: auto 1fr auto; grid-template-rows: auto 1fr auto;
   width: 360px; height: auto; min-height: 220px; padding: 10px; gap: 6px; white-space: normal;
   border-radius: 18px;
 }
-body.pad #prev { grid-row: 1; grid-column: 1; }
-body.pad .page.on { grid-row: 1; grid-column: 2; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-content: center; }
-body.pad #next { grid-row: 1; grid-column: 3; }
-body.pad .dots { grid-row: 2; grid-column: 2; justify-content: center; align-self: center; }
-body.pad #capture { grid-row: 2; grid-column: 1; }
+body.pad .grip { grid-row: 1; grid-column: 1 / 4; width: auto; height: 12px; margin: -4px 30% 0; }
+body.pad #prev { grid-row: 2; grid-column: 1; }
+body.pad .page.on { grid-row: 2; grid-column: 2; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-content: center; }
+body.pad #next { grid-row: 2; grid-column: 3; }
+body.pad .dots { grid-row: 3; grid-column: 2; justify-content: center; align-self: center; }
+body.pad #capture { grid-row: 3; grid-column: 1; }
 body.pad .page[data-page="timer"].on { grid-template-columns: repeat(4, 1fr); }
 body.pad .page[data-page="timer"] #presets { display: contents; }
 body.pad .timer-big { grid-column: 1 / 5; order: -1; text-align: center; align-items: center; }
 body.pad .timer-big b { font-size: 48px; }
 body.pad .page[data-page="timer"] .key { font-size: 16px; padding: 10px 4px; }
-body.pad #timerChip { grid-row: 2; grid-column: 2; justify-self: start; }
-body.pad #ctrl { grid-row: 2; grid-column: 2 / 4; justify-self: end; border-left: 0; }
+body.pad #timerChip { grid-row: 3; grid-column: 2; justify-self: start; }
+body.pad #ctrl { grid-row: 3; grid-column: 2 / 4; justify-self: end; border-left: 0; }
 body.pad .item { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; gap: 3px; font-size: 12px; }
 body.pad .item b { font-size: 22px; margin-left: 0; }
 body.pad .clock { grid-column: 1 / 3; }
