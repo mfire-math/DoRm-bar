@@ -54,7 +54,8 @@ const macTrusted = () => systemPreferences.isTrustedAccessibilityClient(true);  
 async function typeText(text, enter) {
   if (IS_MAC) {
     if (!macTrusted()) return { ok: false, reason: 'permission' };
-    const lines = ['keystroke "v" using command down', ...(enter ? ['delay 0.08', 'key code 36'] : [])];
+    // V 키를 번호로(keystroke "v"는 한글 입력 상태에서 V 키를 못 찾아 붙여넣기가 빠짐)
+    const lines = ['key code 9 using command down', ...(enter ? ['delay 0.08', 'key code 36'] : [])];
     const out = await withClipboard(text, () => osa(`tell application "System Events"\n${lines.join('\n')}\nend tell`));
     return { ok: out !== null && out !== false };
   }
