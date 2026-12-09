@@ -33,13 +33,13 @@
       <select id="worldTz"></select>
     </label>
     <label class="field">메모 한 줄(막대에 늘 보임)<input id="memo" maxlength="60" placeholder="예: 3교시 끝나고 가정통신문 걷기"></label>
-    <p class="hint">켠 칸은 앞에서부터 이 순서대로 막대에 놓입니다. ‹ ›로 순서를 바꿉니다.</p>
+    <p class="hint">켠 칸은 앞에서부터 이 순서대로 막대에 놓입니다. ⠿를 끌거나 ‹ ›로 순서를 바꿉니다.</p>
   </section>
 
   <section>
     <h2>통과(뒤 창 클릭)</h2>
     <label><input type="checkbox" id="clickThrough"> 켜면 마우스가 막대를 통과해 뒤 창이 눌립니다</label>
-    <p class="hint">막대 오른쪽 끝 [☐ 통과 · ⚙ · ⠿]는 켜 둬도 늘 눌립니다. 거기서 켜고 끄고, 설정 열고, 옮기세요. 단축키·트레이 아이콘으로도 됩니다.</p>
+    <p class="hint">막대 왼쪽 끝 손잡이와 오른쪽 끝 [☐ 통과 · ⚙ · ⠿]는 켜 둬도 늘 눌립니다. 거기서 켜고 끄고, 설정 열고, 옮기세요. 단축키·트레이 아이콘으로도 됩니다.</p>
     <label class="field">단축키 <input id="hotkey" placeholder="CommandOrControl+Alt+B"></label>
     <p class="hint" id="hotkeyMsg" hidden>이 단축키는 다른 앱이 쓰고 있거나 잘못된 모양이라 원래 키로 두었습니다.</p>
   </section>
@@ -62,7 +62,7 @@
   <section>
     <h2>페이지</h2>
     <div class="row" id="pages"></div>
-    <p class="hint">켠 페이지 옆 ‹ ›로 순서를 바꿉니다. 막대에서는 ‹ › 단추나 마우스 휠로 넘깁니다.</p>
+    <p class="hint">켠 페이지는 위에서부터 막대 순서입니다. ⠿를 끌거나 ↑↓로 바꾸고, 체크를 끄면 안 보입니다. 막대에서는 ‹ › 단추나 마우스 휠로 넘깁니다.</p>
   </section>
 
   <section>
@@ -74,7 +74,7 @@
 
   <section>
     <h2>내 단추</h2>
-    <p class="hint">페이지마다 단추를 넣어 스트림덱처럼 씁니다. 종류: <b>글자</b>(앞 창에 입력) · <b>단축키</b>(칸을 누르고 키 조합을 누르면 기록) · <b>열기</b>(앱·파일·폴더) · <b>웹 주소</b>. 맥은 글자·단축키에 손쉬운 사용 권한이 필요합니다. ↑↓로 단추·페이지 순서를 바꾸고 '내 단추 저장'을 누르세요.</p>
+    <p class="hint">페이지마다 단추를 넣어 스트림덱처럼 씁니다. 종류: <b>글자</b>(앞 창에 입력) · <b>단축키</b>(칸을 누르고 키 조합을 누르면 기록) · <b>열기</b>(앱·파일·폴더) · <b>웹 주소</b>. 맥은 글자·단축키에 손쉬운 사용 권한이 필요합니다. ⠿를 끌거나 ↑↓로 단추·페이지 순서를 바꾸고 '내 단추 저장'을 누르세요.</p>
     <div id="customPages"></div>
     <div class="row"><button id="addPage">+ 페이지 추가</button><button id="saveCustom" class="primary">내 단추 저장</button></div>
   </section>

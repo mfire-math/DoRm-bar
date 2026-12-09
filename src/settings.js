@@ -23,9 +23,11 @@
     ['America/Chicago', '시카고'], ['America/Los_Angeles', 'LA'], ['America/Sao_Paulo', '상파울루'], ['Australia/Sydney', '시드니'], ['Pacific/Auckland', '오클랜드']];
 
   /** 켜기·끄기 + 순서 목록: 켠 것은 막대 순서대로 앞에(‹ ›로 옮김), 끈 것은 뒤에 */
-  function chipList(el, all, chosen, change) {
+  function chipList(el, all, chosen, change, vertical = false) {
+    if (el.dataset.dragging) return;   // 끄는 중엔 안 그림(놓은 뒤 다시 그림)
     const name = Object.fromEntries(all);
     chosen = chosen.filter((id) => id in name);   // 목록에 없는 것은 빼고 순서를 셈
+    el.chosen = chosen;
     const ids = [...chosen, ...all.map(([id]) => id).filter((id) => !chosen.includes(id))];
     el.replaceChildren(...ids.map((id) => {
       const label = document.createElement('label');
@@ -36,6 +38,8 @@
       box.addEventListener('change', () => change(box.checked ? [...chosen, id] : chosen.filter((x) => x !== id)));
       label.append(box, ` ${name[id]}`);
       if (box.checked) {
+        label.dataset.sort = '';
+        label.prepend(window.ButtonEditor.dragHandle());
         const i = chosen.indexOf(id);
         const arrow = (d, text, title) => {
           const btn = document.createElement('button');
@@ -47,10 +51,16 @@
           btn.addEventListener('click', (e) => { e.preventDefault(); const n = [...chosen]; [n[i], n[i + d]] = [n[i + d], n[i]]; change(n); });
           return btn;
         };
-        label.append(arrow(-1, '‹', '앞으로'), arrow(1, '›', '뒤로'));
+        label.append(...(vertical ? [arrow(-1, '↑', '위로'), arrow(1, '↓', '아래로')] : [arrow(-1, '‹', '앞으로'), arrow(1, '›', '뒤로')]));
       }
       return label;
     }));
+    // 끌어 놓으면 켠 것들의 화면 순서대로 저장(순서가 그대로거나 취소면 저장 없이 다시 그리기만)
+    window.ButtonEditor.sortable(el, 'label', (cancelled) => {
+      const n = [...el.querySelectorAll('input:checked')].map((x) => x.value);
+      if (cancelled || JSON.stringify(n) === JSON.stringify(el.chosen)) render(); else el.change(n);
+    }, !vertical);
+    el.change = change;
   }
 
   /** 누른 결과를 이 창에서 이어 가며 통째로 보냄(저장 응답이 늦게 와도 마지막 것이 남음). 같아지면 저장된 값을 따름 */
@@ -74,7 +84,7 @@
   /** 페이지 켜기·끄기·순서(기본 페이지 + 내 단추 페이지들) */
   function renderPages() {
     const all = [...BUILTIN_PAGES, ...cfg.custom.map((p, i) => [`c${i}`, `내 단추: ${p.name}`])];
-    chipList($('pages'), all, local.pages || cfg.pages, (n) => saveList('pages', n, { page: 0 }));
+    chipList($('pages'), all, local.pages || cfg.pages, (n) => saveList('pages', n, { page: 0 }), true);
   }
 
   function render() {

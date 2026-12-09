@@ -30,7 +30,11 @@
 
   function drawClock() {
     const d = new Date();
-    $('time').textContent = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    const p2 = (n) => String(n).padStart(2, '0');
+    const sec = document.createElement('span');   // 초는 조금 작게
+    sec.className = 'sec';
+    sec.textContent = `:${p2(d.getSeconds())}`;
+    $('time').replaceChildren(`${p2(d.getHours())}:${p2(d.getMinutes())}`, sec);
     $('date').textContent = `${d.getMonth() + 1}/${d.getDate()}(${DAYS[d.getDay()]})`;
   }
 

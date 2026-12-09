@@ -43,6 +43,9 @@ button:hover { background: rgba(255, 255, 255, 0.08); }
 button:active { background: var(--press); transform: scale(0.94); }
 .nav { color: var(--muted); font-size: 16px; padding: 2px 5px; }
 .gear { font-size: 14px; }
+/* 페이지 넘기기 ‹ ›: 누르기 쉽게 크게 */
+#prev, #next { font-size: 24px; line-height: 1; padding: 2px 9px 5px; color: var(--fg); opacity: 0.75; }
+#prev:hover, #next:hover { opacity: 1; }
 
 .page { display: none; align-items: center; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .page::-webkit-scrollbar { display: none; }
@@ -52,7 +55,8 @@ button:active { background: var(--press); transform: scale(0.94); }
 .item:first-child { border-left: 0; }
 .item b { color: var(--fg); font-weight: 700; margin-left: 2px; }
 .item small { margin-left: 5px; color: var(--muted); font-size: 11px; }
-.clock b { font-size: 15px; margin-left: 0; }
+.clock b { font-size: 15px; margin-left: 0; font-variant-numeric: tabular-nums; }
+.clock .sec { font-size: 0.75em; opacity: 0.7; }
 .muted { color: var(--muted); }
 .lv0 { color: #6fb7ff !important; }
 .lv1 { color: var(--accent) !important; }
@@ -106,6 +110,7 @@ body.pad #bar {
 }
 body.pad .grip { grid-row: 1; grid-column: 1 / 4; width: auto; height: 12px; margin: -4px 30% 0; }
 body.pad #prev { grid-row: 2; grid-column: 1; }
+body.pad #prev, body.pad #next { font-size: 34px; padding: 30px 8px; align-self: center; }
 body.pad .page.on { grid-row: 2; grid-column: 2; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-content: center; }
 body.pad #next { grid-row: 2; grid-column: 3; }
 body.pad .dots { grid-row: 3; grid-column: 2; justify-content: center; align-self: center; }
