@@ -115,13 +115,13 @@
     label.textContent = r.label;
     row.append(label);
     if (r.pct != null) {
+      // 동그라미(도넛) 안에 숫자 — 80% 넘으면 노랑, 100%면 빨강
       const m = document.createElement('span');
-      m.className = `meter${r.pct >= 100 ? ' full' : r.pct >= 80 ? ' hi' : ''}`;
-      m.innerHTML = '<i></i>';
-      m.firstChild.style.width = `${r.pct}%`;
-      const b = document.createElement('b');
-      b.textContent = `${Math.round(r.pct)}%`;
-      row.append(m, b);
+      m.className = `ring${r.pct >= 100 ? ' full' : r.pct >= 80 ? ' hi' : ''}`;
+      m.style.setProperty('--p', Math.min(100, Math.max(0, r.pct)));
+      m.textContent = Math.round(r.pct);
+      m.title = `${Math.round(r.pct)}%`;
+      row.append(m);
     }
     if (r.text) { const b = document.createElement('b'); b.textContent = r.text; row.append(b); }
     return row;
