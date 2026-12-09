@@ -93,7 +93,7 @@ function claudeCode(dirs, lim = {}) {
   }
   if (!found) return [];
   const text = `5시간 ${fmt(last5h)} · 오늘 ${fmt(today)}`;
-  if (!h5 && !wk) return [{ label: 'Claude Code', text, sub: '토큰(내 컴퓨터 기록)' }];
+  if (!h5 && !wk) return [{ label: 'Claude', text, sub: '토큰(내 컴퓨터 기록)' }];
   // 한도를 정했으면 동그라미: 5시간 · 최근 7일 · 오늘 몫 여유(7일 한도 ÷ 7) — 내가 적은 한도 기준 어림값
   const pct = (n, lim) => Math.min(100, (n / lim) * 100);
   const rings = [];
@@ -102,7 +102,7 @@ function claudeCode(dirs, lim = {}) {
     rings.push({ k: 'week', name: '최근 7일', pct: pct(week, wk) });
     rings.push({ k: 'day', name: '오늘 몫 여유', pct: Math.max(0, 100 - pct(today, wk / 7)) });
   }
-  return [{ label: 'Claude', rings, sub: `${text}${wk ? ` · 7일 ${fmt(week)}` : ''} (내가 정한 한도 기준)` }];
+  return [{ label: 'Claude', short: 'Cl', rings, sub: `${text}${wk ? ` · 7일 ${fmt(week)}` : ''} (내가 정한 한도 기준)` }];
 }
 
 const TAIL_BYTES = 256 * 1024;
@@ -205,7 +205,7 @@ function codex(dirs) {
         rings.push({ k: 'day', name: '오늘 몫 여유', pct: dayLeftPct(Math.min(start, used), used, daysLeft) });
       }
     }
-    rows.push({ label: name, rings, sub: '내 컴퓨터 기록의 마지막 값' });
+    rows.push({ label: name, short: 'Co', rings, sub: '내 컴퓨터 기록의 마지막 값' });
   }
   return rows;
 }
@@ -262,13 +262,18 @@ async function userProviders(enabledNow) {
 
 const RING_KEYS = ['h5', 'week', 'day'];
 const cleanRings = (list) => (Array.isArray(list) ? list.slice(0, 3)
-  .map((g, i) => ({ k: RING_KEYS.includes(g?.k) ? g.k : RING_KEYS[i], name: String(g?.name ?? '').slice(0, 20), pct: g?.pct == null ? NaN : +g.pct }))   // 종류는 거르기 전 순서로
+  .map((g, i) => {   // 종류는 거르기 전 순서로
+    const k = RING_KEYS.includes(g?.k) ? g.k : RING_KEYS[i];
+    // left: '남은 %'(적을수록 위험) — 안쪽 원은 기본이 오늘 몫 여유, left:false면 다른 원처럼 '쓴 %'
+    return { k, left: typeof g?.left === 'boolean' ? g.left : k === 'day', name: String(g?.name ?? '').slice(0, 20), pct: g?.pct == null ? NaN : +g.pct };
+  })
   .filter((g) => Number.isFinite(g.pct))
   .map((g) => ({ ...g, pct: Math.max(0, Math.min(100, g.pct)) })) : []);
 
 const clean = (r) => ({
   label: String(r.label ?? '').slice(0, 30),
   rings: cleanRings(r.rings),
+  short: String(r.short ?? '').slice(0, 2),   // 원 가운데 짧은 이름(없으면 이름 첫 글자)
   pct: Number.isFinite(+r.pct) ? Math.max(0, Math.min(100, +r.pct)) : null,
   text: r.text == null ? '' : String(r.text).slice(0, 60),
   sub: r.sub == null ? '' : String(r.sub).slice(0, 60),

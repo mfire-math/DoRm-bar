@@ -35,7 +35,7 @@
     sec.className = 'sec';
     sec.textContent = `:${p2(d.getSeconds())}`;
     $('time').replaceChildren(`${p2(d.getHours())}:${p2(d.getMinutes())}`, sec);
-    $('date').textContent = `${d.getMonth() + 1}/${d.getDate()}(${DAYS[d.getDay()]})`;
+    $('date').textContent = `${d.getMonth() + 1}.${d.getDate()} ${DAYS[d.getDay()]}`;
   }
 
   function drawStats(d) {
@@ -110,11 +110,15 @@
   function aiRow(r) {
     const row = document.createElement('span');
     row.className = 'item ai-row';
-    row.title = r.sub || '';
+    row.title = r.rings?.length ? `${r.label}${r.sub ? ` · ${r.sub}` : ''}` : (r.sub || '');   // 막대에선 이름이 숨으니 풍선 도움말에
     const label = document.createElement('span');
     label.textContent = r.label;
     row.append(label);
-    if (r.rings?.length) { row.append(...rings(r.rings)); return row; }
+    if (r.rings?.length) {   // 막대에선 이름 대신 원 가운데 짧은 이름(큰 판에선 이름도)
+      label.className = 'ai-name';
+      row.append(...rings(r.rings, r.short || r.label.slice(0, 1)));
+      return row;
+    }
     if (r.pct != null) {
       // 동그라미(도넛) 안에 숫자 — 80% 넘으면 노랑, 100%면 빨강
       const m = document.createElement('span');
@@ -129,14 +133,13 @@
   }
 
   // 겹친 동그라미: 바깥 5시간 · 가운데 주간 · 안쪽 오늘 몫 여유(여유는 적을수록 위험)
-  const RING_R = { h5: 15, week: 10.5, day: 6 };   // 몇 개만 와도 자리는 종류대로
-  const RING_TIP = { h5: '사용', week: '사용', day: '남음' };
+  const RING_R = { h5: 16, week: 12.4, day: 8.8 };   // 몇 개만 와도 자리는 종류대로
   function ringLevel(g) {
-    const bad = g.k === 'day' ? g.pct <= 0 : g.pct >= 100;
-    const hi = g.k === 'day' ? g.pct < 20 : g.pct >= 80;
+    const bad = g.left ? g.pct <= 0 : g.pct >= 100;
+    const hi = g.left ? g.pct < 20 : g.pct >= 80;
     return bad ? ' bad' : hi ? ' hi' : '';
   }
-  function rings(list) {
+  function rings(list, short) {
     const NS = 'http://www.w3.org/2000/svg';
     const svg = document.createElementNS(NS, 'svg');
     svg.setAttribute('viewBox', '0 0 36 36');
@@ -152,6 +155,11 @@
         svg.append(el);
       }
     });
+    const mid = document.createElementNS(NS, 'text');
+    mid.setAttribute('x', 18); mid.setAttribute('y', 18);
+    mid.setAttribute('class', 'rmid');
+    mid.textContent = short;
+    svg.append(mid);
     const nums = document.createElement('span');
     nums.className = 'rnums';
     nums.append(...list.map((g) => {
@@ -160,15 +168,24 @@
       n.textContent = Math.round(g.pct);
       return n;
     }));
-    const tip = list.map((g) => `${g.name} ${Math.round(g.pct)}% ${RING_TIP[g.k] || ''}`).join(' · ');
+    const tip = list.map((g) => `${g.name} ${Math.round(g.pct)}% ${g.left ? '남음' : '사용'}`).join(' · ');
     svg.append(Object.assign(document.createElementNS(NS, 'title'), { textContent: tip }));
     nums.title = tip;
     return [svg, nums];
   }
 
+  /** 숫자 3개가 무엇인지 한 번만(같은 색으로): 5시간 · 주간 · 오늘 몫 여유 */
+  function ringLegend() {
+    const el = document.createElement('span');
+    el.className = 'item rlegend';
+    el.title = '바깥 원부터: 5시간 사용 % · 주간(키미는 월간) 사용 % · 오늘 하루 몫 중 남은 %';
+    el.innerHTML = '<i class="h5">5시간</i><i class="week">주간</i><i class="day">오늘몫</i>';
+    return el;
+  }
+
   function drawAi(rows = []) {
     $('aiEmpty').hidden = rows.length > 0;
-    $('aiList').replaceChildren(...rows.map(aiRow));
+    $('aiList').replaceChildren(...(rows.some((r) => r.rings?.length) ? [ringLegend()] : []), ...rows.map(aiRow));
   }
 
   function drawMusic(m) {
