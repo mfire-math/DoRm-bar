@@ -1,6 +1,8 @@
 // 내 단추 실행(글자 입력·단축키·앱 열기·웹 주소), 음악 조종, 화면 캡처
 const { clipboard, ClipboardItem, systemPreferences, shell } = require('electron');
 const { execFile } = require('child_process');
+const fs = require('fs');
+const path = require('path');
 const helper = require('./win-helper');
 const keys = require('./keys');
 
@@ -88,6 +90,36 @@ async function openTarget(value) {
   return { ok: (await shell.openPath(value)) === '' };
 }
 
+// ───────── VS Code 확대·축소 ─────────
+// 설정 파일의 window.zoomLevel을 0.5씩(-3~5) 바꾼다 → VS Code가 바로 반영. 앞에 어떤 창이 있든 됨.
+// 주석·끝 쉼표가 있는 설정 파일은 JSON으로 못 읽으므로 손대지 않음(ok:false)
+function vscodeSettingsPath() {
+  const home = require('os').homedir();
+  if (IS_MAC) return path.join(home, 'Library/Application Support/Code/User/settings.json');
+  if (IS_WIN) return path.join(process.env.APPDATA || path.join(home, 'AppData/Roaming'), 'Code/User/settings.json');
+  return path.join(home, '.config/Code/User/settings.json');
+}
+
+function zoomVSCode(isIn) {
+  let tmp = null;
+  try {
+    const file = fs.realpathSync(vscodeSettingsPath());   // 설정 파일이 링크면 원본을 바꿈(링크를 일반 파일로 덮지 않게)
+    const conf = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));   // 윈도우 메모장 BOM
+    if (!conf || typeof conf !== 'object' || Array.isArray(conf)) return { ok: false };
+    const cur = Number(conf['window.zoomLevel']) || 0;
+    const next = Math.max(-3, Math.min(5, Math.round((cur + (isIn ? 0.5 : -0.5)) * 10) / 10));
+    if (next === 0) delete conf['window.zoomLevel']; else conf['window.zoomLevel'] = next;
+    tmp = `${file}.dorm-tmp`;
+    fs.writeFileSync(tmp, `${JSON.stringify(conf, null, 4)}\n`);
+    fs.renameSync(tmp, file);
+    tmp = null;
+    return { ok: true };
+  } catch {
+    if (tmp) { try { fs.unlinkSync(tmp); } catch { /* 정리 실패는 무시 */ } }
+    return { ok: false };
+  }
+}
+
 let busy = false;   // 하나 끝나기 전에 누른 것은 무시(기다렸다 넣으면 그새 바뀐 창에 들어갈 수 있음)
 
 /** 단추 하나 실행 → {ok, reason} */
@@ -98,6 +130,7 @@ async function runButton(b) {
     if (b.type === 'text') return await typeText(b.value, b.enter);
     if (b.type === 'key') return await pressCombo(b.value);
     if (b.type === 'app') return await openTarget(b.value);
+    if (b.type === 'zoom') return zoomVSCode(b.value === 'in');
     if (b.type === 'url') return await shell.openExternal(b.value).then(() => ({ ok: true }), () => ({ ok: false }));
     return { ok: false };
   } finally { busy = false; }

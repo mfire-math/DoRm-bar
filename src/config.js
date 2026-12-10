@@ -8,7 +8,7 @@ const BUILTIN_PAGES = ['basic', 'timer', 'ai', 'music'];
 const MAX_CUSTOM_PAGES = 6;
 const MAX_BUTTONS = 30;   // 0.1.0 글자 단축키 한도와 같게(옮길 때 잃지 않게)
 const MAX_URL = 2000;
-const BUTTON_TYPES = ['text', 'key', 'app', 'url'];   // 글자 입력 · 단축키 · 앱/파일/폴더 열기 · 웹 주소
+const BUTTON_TYPES = ['text', 'key', 'app', 'url', 'zoom'];   // 글자 입력 · 단축키 · 앱/파일/폴더 열기 · 웹 주소 · VS Code 확대(in)·축소(out)
 const DEFAULT_HOTKEY = 'CommandOrControl+Alt+B';        // 통과 켜고 끄기
 const DEFAULT_HIDE_HOTKEY = 'CommandOrControl+Alt+H';   // 막대 숨기기(화면 공유할 때)
 const ALT_HIDE_HOTKEY = 'CommandOrControl+Alt+Shift+H';   // 통과를 ⌘⌥H로 쓰던 사람용
@@ -81,6 +81,7 @@ function sanitizeButton(b) {
   if (type === 'url') value = validUrl(value);
   else value = value.slice(0, 500);
   if (type === 'key') value = normalizeCombo(value) || '';
+  if (type === 'zoom') value = value === 'in' || value === 'out' ? value : '';
   return { label: str(b?.label, 20), type, value, enter: type === 'text' && !!b?.enter };
 }
 

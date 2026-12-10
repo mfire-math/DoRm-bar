@@ -193,8 +193,9 @@
     $('playBtn').textContent = m?.playing ? '⏸' : '⏯';
   }
 
-  const TYPE_MARK = { text: '', key: '⌨ ', app: '▣ ', url: '🔗 ' };
-  const TYPE_TIP = { text: '글자 입력', key: '단축키', app: '열기', url: '웹 주소' };
+  const TYPE_MARK = { text: '', key: '⌨ ', app: '▣ ', url: '🔗 ', zoom: '' };
+  const TYPE_TIP = { text: '글자 입력', key: '단축키', app: '열기', url: '웹 주소', zoom: 'VS Code 화면' };
+  const ZOOM_NAME = { in: '크게', out: '작게' };
 
   /** 내 단추 페이지들(c0, c1…)을 설정대로 만듦 */
   function drawCustomPages() {
@@ -205,8 +206,8 @@
       sec.append(...pg.buttons.map((b, i) => {
         const btn = document.createElement('button');
         btn.className = 'key';
-        btn.textContent = `${TYPE_MARK[b.type]}${b.label || b.value}`;
-        btn.title = `${TYPE_TIP[b.type]}: ${b.value}${b.enter ? ' ⏎' : ''}`;
+        btn.textContent = `${TYPE_MARK[b.type]}${b.label || (b.type === 'zoom' ? `VS ${b.value === 'in' ? '+' : '−'}` : b.value)}`;
+        btn.title = `${TYPE_TIP[b.type]}: ${b.type === 'zoom' ? ZOOM_NAME[b.value] : b.value}${b.enter ? ' ⏎' : ''}`;
         btn.addEventListener('click', () => press(p, i, b, btn));
         return btn;
       }));
@@ -218,6 +219,7 @@
   async function press(p, i, b, btn) {
     const r = await window.dorm.pressButton(p, i, { type: b.type, value: b.value });
     if (r?.ok !== false || r.reason === 'busy' || r.reason === 'stale') return;
+    if (b.type === 'zoom') btn.title = 'VS Code 설정 파일을 못 바꿨어요(주석이 있거나 VS Code가 없음)';
     if (r.reason === 'permission') btn.title = '손쉬운 사용 권한을 켜 주세요(시스템 설정 → 개인정보 보호 및 보안 → 손쉬운 사용)';
     btn.classList.add('lv3');
     setTimeout(() => btn.classList.remove('lv3'), 2000);

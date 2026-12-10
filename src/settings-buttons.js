@@ -2,8 +2,8 @@
 window.ButtonEditor = (() => {
   const MAX_BUTTONS = 30;
   const MAX_PAGES = 6;   // config.js MAX_CUSTOM_PAGES와 같게(넘으면 저장할 때 뒤쪽이 잘림)
-  const TYPES = [['text', '글자'], ['key', '단축키'], ['app', '열기'], ['url', '웹 주소']];
-  const PLACEHOLDER = { text: '넣을 글자', key: '여기를 누르고 키 조합 누르기(Tab은 다음 칸)', app: '앱·파일·폴더(오른쪽 📂)', url: 'https://…' };
+  const TYPES = [['text', '글자'], ['key', '단축키'], ['app', '열기'], ['url', '웹 주소'], ['zoom', '화면 확대']];
+  const PLACEHOLDER = { text: '넣을 글자', key: '여기를 누르고 키 조합 누르기(Tab은 다음 칸)', app: '앱·파일·폴더(오른쪽 📂)', url: 'https://…', zoom: '' };
   const CODE_NAMES = {
     Enter: 'Enter', Tab: 'Tab', Space: 'Space', Escape: 'Esc', Backspace: 'Backspace', Delete: 'Delete',
     ArrowUp: 'Up', ArrowDown: 'Down', ArrowLeft: 'Left', ArrowRight: 'Right', Home: 'Home', End: 'End',
@@ -46,7 +46,18 @@ window.ButtonEditor = (() => {
     const extra = row.querySelector('.extra');
     input.placeholder = PLACEHOLDER[type];
     input.readOnly = type === 'key';
+    input.hidden = type === 'zoom';
     extra.replaceChildren();
+    if (type === 'zoom') {   // 값 칸 대신 크게·작게 고르기
+      const pick = document.createElement('select');
+      pick.className = 'zoomDir';
+      pick.add(new Option('크게(+)', 'in'));
+      pick.add(new Option('작게(−)', 'out'));
+      if (b.value === 'out') pick.value = 'out';
+      input.value = pick.value;
+      pick.addEventListener('change', () => { input.value = pick.value; });
+      extra.append(pick);
+    }
     if (type === 'text') {
       extra.innerHTML = '<label><input type="checkbox" class="enter"> 엔터</label>';
       extra.querySelector('.enter').checked = !!b.enter;
