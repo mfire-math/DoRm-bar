@@ -104,7 +104,8 @@ async function openTarget(value) {
 // 나머지 글자(주석·다른 설정·숫자 표기)는 그대로 둔다. 읽은 뒤 파일이 바뀌었으면 쓰지 않음.
 // TODO(확인 필요): VS Code 프로필을 따로 쓰면 기본 프로필 설정 파일을 바꿈
 const ZOOM_MIN = -3, ZOOM_MAX = 5;
-const ZOOM_RE = /("window\.zoomLevel"\s*:\s*)(-?\d+(?:\.\d+)?)/;
+// 줄 맨 앞에 있는 것만(// 주석 줄은 건너뜀), 1e-1 같은 지수 표기는 건드리지 않음
+const ZOOM_RE = /^(\s*"window\.zoomLevel"\s*:\s*)(-?\d+(?:\.\d+)?)(?![\d.eE])/m;
 
 function vscodeSettingsPath() {
   const home = require('os').homedir();
@@ -124,7 +125,10 @@ function zoomVSCode(isIn) {
   try {
     let file = vscodeSettingsPath();
     let text = '{}\n', mode = 0o600, mtime = null;
-    if (fs.existsSync(file)) {
+    let link = null;
+    try { link = fs.lstatSync(file); } catch { /* 없음 */ }
+    if (link?.isSymbolicLink() && !fs.existsSync(file)) return { ok: false };   // 대상이 사라진 링크는 그대로 둠
+    if (link) {
       file = fs.realpathSync(file);   // 링크면 원본을 바꿈(링크를 일반 파일로 덮지 않게)
       const st = fs.statSync(file);
       text = fs.readFileSync(file, 'utf8'); mode = st.mode & 0o777; mtime = st.mtimeMs;
@@ -132,6 +136,7 @@ function zoomVSCode(isIn) {
     const body = text.replace(/^\uFEFF/, '');
     if (!body.trimStart().startsWith('{')) return { ok: false };
     const m = body.match(ZOOM_RE);
+    if (!m && body.includes('"window.zoomLevel"')) return { ok: false };   // 주석·지수 표기 등 못 알아보는 모양이면 손대지 않음
     const cur = m ? Number(m[2]) : 0;
     const next = zoomStep(cur, isIn);
     if (next === cur) return { ok: true };
@@ -142,10 +147,14 @@ function zoomVSCode(isIn) {
       const empty = /^\s*}/.test(text.slice(at));
       out = `${text.slice(0, at)}\n    "window.zoomLevel": ${next}${empty ? '\n' : ','}${text.slice(at)}`;
     }
+    if (mtime === null) {   // 새로 만들 때: 그새 VS Code가 만들었으면 실패(덮지 않음)
+      fs.writeFileSync(file, out, { flag: 'wx', mode });
+      return { ok: true };
+    }
     tmp = `${file}.dorm-${process.pid}-${Date.now()}`;
     fs.writeFileSync(tmp, out, { flag: 'wx', mode });
     fs.chmodSync(tmp, mode);   // umask와 상관없이 원래 권한 그대로
-    if (mtime !== null && fs.statSync(file).mtimeMs !== mtime) throw new Error('changed');   // 그새 VS Code가 저장함
+    if (fs.statSync(file).mtimeMs !== mtime) throw new Error('changed');   // 그새 VS Code가 저장함
     fs.renameSync(tmp, file);
     tmp = null;
     return { ok: true };
