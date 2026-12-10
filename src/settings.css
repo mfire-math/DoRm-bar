@@ -47,3 +47,4 @@ label button.mv:disabled { opacity: 0.3; cursor: default; }
 #pages label { padding: 3px 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
 #pages label button.mv { margin-left: 0; }
 #pages label button.mv:first-of-type { margin-left: auto; }
+input.lim { width: 7em; }

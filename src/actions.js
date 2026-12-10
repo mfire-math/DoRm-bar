@@ -53,11 +53,20 @@ async function withClipboard(text, paste) {
 // ───────── 단추 종류별 실행 ─────────
 const macTrusted = () => systemPreferences.isTrustedAccessibilityClient(true);   // 없으면 안내 창이 뜸
 
+// 붙여넣기 키: 보통은 V 키를 번호로(keystroke "v"는 한글 입력 상태에서 V 키를 못 찾아 붙여넣기가 빠짐).
+// 드보락·콜맥처럼 V 자리가 다른 자판이면 번호 9가 다른 글자(드보락은 ⌘K)라 글자로 보냄.
+// TODO(확인 필요): 드보락·콜맥 실기 시험 안 함
+const NON_QWERTY = /dvorak|colemak|workman/i;
+async function pasteKey() {
+  const id = await new Promise((res) => execFile('/usr/bin/defaults', ['read', 'com.apple.HIToolbox', 'AppleCurrentKeyboardLayoutInputSourceID'],
+    { timeout: 2000 }, (err, out) => res(err ? '' : String(out).trim())));
+  return NON_QWERTY.test(id) && !/qwerty/i.test(id) ? 'keystroke "v" using command down' : 'key code 9 using command down';
+}
+
 async function typeText(text, enter) {
   if (IS_MAC) {
     if (!macTrusted()) return { ok: false, reason: 'permission' };
-    // V 키를 번호로(keystroke "v"는 한글 입력 상태에서 V 키를 못 찾아 붙여넣기가 빠짐)
-    const lines = ['key code 9 using command down', ...(enter ? ['delay 0.08', 'key code 36'] : [])];
+    const lines = [await pasteKey(), ...(enter ? ['delay 0.08', 'key code 36'] : [])];
     const out = await withClipboard(text, () => osa(`tell application "System Events"\n${lines.join('\n')}\nend tell`));
     return { ok: out !== null && out !== false };
   }
@@ -91,8 +100,12 @@ async function openTarget(value) {
 }
 
 // ───────── VS Code 확대·축소 ─────────
-// 설정 파일의 window.zoomLevel을 0.5씩(-3~5) 바꾼다 → VS Code가 바로 반영. 앞에 어떤 창이 있든 됨.
-// 주석·끝 쉼표가 있는 설정 파일은 JSON으로 못 읽으므로 손대지 않음(ok:false)
+// 설정 파일의 window.zoomLevel만 글자로 바꾼다(±0.5, -3~5) → VS Code가 바로 반영. 앞에 어떤 창이 있든 됨.
+// 나머지 글자(주석·다른 설정·숫자 표기)는 그대로 둔다. 읽은 뒤 파일이 바뀌었으면 쓰지 않음.
+// TODO(확인 필요): VS Code 프로필을 따로 쓰면 기본 프로필 설정 파일을 바꿈
+const ZOOM_MIN = -3, ZOOM_MAX = 5;
+const ZOOM_RE = /("window\.zoomLevel"\s*:\s*)(-?\d+(?:\.\d+)?)/;
+
 function vscodeSettingsPath() {
   const home = require('os').homedir();
   if (IS_MAC) return path.join(home, 'Library/Application Support/Code/User/settings.json');
@@ -100,17 +113,39 @@ function vscodeSettingsPath() {
   return path.join(home, '.config/Code/User/settings.json');
 }
 
+/** 지금 값에서 한 단계(범위를 이미 넘었으면 그 방향으로는 그대로) */
+function zoomStep(cur, isIn) {
+  const next = Math.round((cur + (isIn ? 0.5 : -0.5)) * 10) / 10;
+  return isIn ? Math.max(cur, Math.min(ZOOM_MAX, next)) : Math.min(cur, Math.max(ZOOM_MIN, next));
+}
+
 function zoomVSCode(isIn) {
   let tmp = null;
   try {
-    const file = fs.realpathSync(vscodeSettingsPath());   // 설정 파일이 링크면 원본을 바꿈(링크를 일반 파일로 덮지 않게)
-    const conf = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));   // 윈도우 메모장 BOM
-    if (!conf || typeof conf !== 'object' || Array.isArray(conf)) return { ok: false };
-    const cur = Number(conf['window.zoomLevel']) || 0;
-    const next = Math.max(-3, Math.min(5, Math.round((cur + (isIn ? 0.5 : -0.5)) * 10) / 10));
-    if (next === 0) delete conf['window.zoomLevel']; else conf['window.zoomLevel'] = next;
-    tmp = `${file}.dorm-tmp`;
-    fs.writeFileSync(tmp, `${JSON.stringify(conf, null, 4)}\n`);
+    let file = vscodeSettingsPath();
+    let text = '{}\n', mode = 0o600, mtime = null;
+    if (fs.existsSync(file)) {
+      file = fs.realpathSync(file);   // 링크면 원본을 바꿈(링크를 일반 파일로 덮지 않게)
+      const st = fs.statSync(file);
+      text = fs.readFileSync(file, 'utf8'); mode = st.mode & 0o777; mtime = st.mtimeMs;
+    } else if (!fs.existsSync(path.dirname(file))) return { ok: false };   // VS Code 없음
+    const body = text.replace(/^\uFEFF/, '');
+    if (!body.trimStart().startsWith('{')) return { ok: false };
+    const m = body.match(ZOOM_RE);
+    const cur = m ? Number(m[2]) : 0;
+    const next = zoomStep(cur, isIn);
+    if (next === cur) return { ok: true };
+    let out;
+    if (m) out = text.replace(ZOOM_RE, `$1${next}`);
+    else {   // 맨 앞 { 바로 뒤에 넣음(비어 있으면 쉼표 없이)
+      const at = text.indexOf('{') + 1;
+      const empty = /^\s*}/.test(text.slice(at));
+      out = `${text.slice(0, at)}\n    "window.zoomLevel": ${next}${empty ? '\n' : ','}${text.slice(at)}`;
+    }
+    tmp = `${file}.dorm-${process.pid}-${Date.now()}`;
+    fs.writeFileSync(tmp, out, { flag: 'wx', mode });
+    fs.chmodSync(tmp, mode);   // umask와 상관없이 원래 권한 그대로
+    if (mtime !== null && fs.statSync(file).mtimeMs !== mtime) throw new Error('changed');   // 그새 VS Code가 저장함
     fs.renameSync(tmp, file);
     tmp = null;
     return { ok: true };

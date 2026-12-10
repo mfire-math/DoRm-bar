@@ -162,10 +162,13 @@
     svg.append(mid);
     const nums = document.createElement('span');
     nums.className = 'rnums';
-    nums.append(...list.map((g) => {
+    // 범례(5시간·주간·오늘몫) 자리에 맞춰 늘 세 칸 — 빠진 지표는 빈칸
+    const byK = new Map(list.map((g) => [g.k, g]));
+    nums.append(...Object.keys(RING_R).map((k) => {
       const n = document.createElement('b');
-      n.className = `${g.k}${ringLevel(g)}`;
-      n.textContent = Math.round(g.pct);
+      const g = byK.get(k);
+      n.className = g ? `${g.k}${ringLevel(g)}` : 'gap';
+      n.textContent = g ? Math.round(g.pct) : '';
       return n;
     }));
     const tip = list.map((g) => `${g.name} ${Math.round(g.pct)}% ${g.left ? '남음' : '사용'}`).join(' · ');
