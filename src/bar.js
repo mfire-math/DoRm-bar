@@ -255,6 +255,12 @@
     $('through').textContent = `${cfg.clickThrough ? '☑' : '☐'} 통과`;
     drawCustomPages();
     applyItems(cfg);
+    // 글자를 정해 둔 칸: 마우스를 올리면 무엇이 들어가는지 풍선 도움말
+    document.querySelectorAll('section[data-page=basic] .item[data-item]').forEach((el) => {
+      const t = cfg.itemText?.[el.dataset.item];
+      el.classList.toggle('cmd', !!t);
+      el.title = t ? `누르면 입력: ${t.value}${t.enter ? ' ⏎' : ''}` : '';
+    });
     window.ClassTimer.configure(cfg.timer);
     showPage();
   }
@@ -264,6 +270,19 @@
   $('next').addEventListener('click', () => turn(1));
   $('gear').addEventListener('click', () => window.dorm.openSettings());
   $('capture').addEventListener('click', () => window.dorm.capture());
+  $('displayOff').addEventListener('click', () => window.dorm.displayOff());
+  $('aiList').addEventListener('click', () => window.dorm.aiRefresh());   // AI 사용량 누르면 바로 다시 읽기
+  // 기본 칸 누르면 정해 둔 글자 입력(설정 → 칸 누르면 넣을 글자)
+  document.querySelectorAll('section[data-page=basic] .item[data-item]').forEach((el) => {
+    el.addEventListener('click', async () => {
+      const t = view.cfg?.itemText?.[el.dataset.item];
+      if (!t) return;
+      const r = await window.dorm.pressItem(el.dataset.item, t.value);
+      if (r?.ok !== false || r.reason === 'busy' || r.reason === 'stale') return;
+      el.classList.add('lv3');
+      setTimeout(() => el.classList.remove('lv3'), 2000);
+    });
+  });
   $('through').addEventListener('click', () => window.dorm.setThrough(!view.cfg.clickThrough));
 
   // 통과 중에도 마우스 움직임은 들어옴 → 조종 칸 위에 있을 때만 막대가 눌리게 해 달라고 알림

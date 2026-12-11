@@ -54,6 +54,9 @@ button:active { background: var(--press); transform: scale(0.94); }
 .page.on { display: inline-flex; }
 .item { padding: 0 7px; border-left: 1px solid var(--line); color: var(--muted); }
 .item:first-child { border-left: 0; }
+.item.cmd { cursor: pointer; }
+.item.cmd:hover { color: var(--fg); }
+#aiList { cursor: pointer; }
 .item b { color: var(--fg); font-weight: 700; margin-left: 2px; }
 .item small { margin-left: 5px; color: var(--muted); font-size: 11px; }
 .clock b { font-size: 15px; margin-left: 0; font-variant-numeric: tabular-nums; }

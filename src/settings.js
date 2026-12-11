@@ -79,6 +79,32 @@
     chipList($('items'), Object.entries(ITEM_NAMES), local.items || cfg.items, (n) => saveList('items', n));
   }
 
+  /** 칸을 누르면 넣을 글자(입력 중인 칸은 다시 그리지 않음) */
+  function renderItemText() {
+    const box = $('itemText');
+    if (box.contains(document.activeElement)) return;
+    box.replaceChildren(...Object.entries(ITEM_NAMES).map(([k, name]) => {
+      const t = cfg.itemText[k] || { value: '', enter: true };
+      const row = document.createElement('div');
+      row.className = 'row itx';
+      row.innerHTML = '<span class="nm"></span><input class="v" maxlength="500" placeholder="넣을 글자"><label><input type="checkbox" class="e"> 엔터</label>';
+      row.querySelector('.nm').textContent = name;
+      row.querySelector('.v').value = t.value;
+      row.querySelector('.e').checked = t.enter;
+      row.dataset.k = k;
+      row.addEventListener('change', saveItemText);
+      return row;
+    }));
+  }
+  function saveItemText() {
+    const out = {};
+    $('itemText').querySelectorAll('.itx').forEach((r) => {
+      const value = r.querySelector('.v').value.trim();
+      if (value) out[r.dataset.k] = { value, enter: r.querySelector('.e').checked };
+    });
+    save({ itemText: out });
+  }
+
   const BUILTIN_PAGES = [['basic', '기본(고른 칸들)'], ['timer', '수업 타이머'], ['ai', 'AI 사용량'], ['music', '음악']];
 
   // ── 그리기 ──
@@ -107,6 +133,7 @@
     $('worldTz').value = cfg.world.tz;
     if (document.activeElement !== $('memo')) $('memo').value = cfg.memo;
     renderItems();
+    renderItemText();
     renderPages();
     $('placeNow').textContent = cfg.weather.name || `${cfg.weather.lat}, ${cfg.weather.lon}`;
   }

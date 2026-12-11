@@ -48,3 +48,6 @@ label button.mv:disabled { opacity: 0.3; cursor: default; }
 #pages label button.mv { margin-left: 0; }
 #pages label button.mv:first-of-type { margin-left: auto; }
 input.lim { width: 7em; }
+.itx { display: flex; align-items: center; gap: 6px; margin: 3px 0; }
+.itx .nm { width: 6.5em; }
+.itx .v { flex: 1; }

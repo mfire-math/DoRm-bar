@@ -239,4 +239,14 @@ function capture() {
   else if (IS_WIN) execFile('explorer.exe', ['ms-screenclip:'], () => {});
 }
 
-module.exports = { runButton, media, nowPlaying, capture };
+/** 화면만 끄기(컴퓨터는 깨어 있음 — 원격 접속·내려받기 계속). 마우스·키를 건드리면 다시 켜짐 */
+function displayOff() {
+  if (IS_MAC) execFile('/usr/bin/pmset', ['displaysleepnow'], () => {});
+  else if (IS_WIN) {
+    // 모든 창에 '모니터 끄기'(SC_MONITORPOWER=2)를 보냄
+    const ps = "Add-Type -Namespace W -Name U -MemberDefinition '[DllImport(\"user32.dll\")] public static extern int PostMessage(int h, int m, int w, int l);'; [W.U]::PostMessage(0xffff, 0x0112, 0xF170, 2)";
+    execFile('powershell.exe', ['-NoProfile', '-WindowStyle', 'Hidden', '-Command', ps], () => {});
+  }
+}
+
+module.exports = { runButton, media, nowPlaying, capture, displayOff };

@@ -33,6 +33,7 @@ const DEFAULTS = {
   items: DEFAULT_ITEMS,   // 기본 페이지에 켠 칸(순서대로)
   world: DEFAULT_WORLD,   // 세계 시계
   memo: '',               // 메모 한 줄
+  itemText: {},           // 기본 칸을 누르면 넣을 글자 {clock: {value, enter}} (위젯막대처럼)
   dock: { magnet: true, autoHide: false },   // 가장자리 자석 · 위·아래에 붙였을 때 자동 숨기기
   ver: 2,
   weather: { name: '서울', lat: 37.5665, lon: 126.978 },
@@ -137,6 +138,8 @@ function sanitize(input) {
   out.items = Array.isArray(out.items) ? [...new Set(out.items.filter((k) => ITEMS.includes(k)))] : DEFAULT_ITEMS.slice();
   out.world = validTz(out.world?.tz) ? { tz: out.world.tz, name: str(out.world.name, 20) || out.world.tz } : DEFAULT_WORLD;
   out.memo = str(out.memo, 60);
+  const it = out.itemText && typeof out.itemText === 'object' ? out.itemText : {};
+  out.itemText = Object.fromEntries(ITEMS.filter((k) => it[k]?.value).map((k) => [k, { value: String(it[k].value).slice(0, 500), enter: !!it[k].enter }]));
   out.dock = { magnet: out.dock?.magnet !== false, autoHide: !!out.dock?.autoHide };
   const w = out.weather || {};
   out.weather = { name: str(w.name, 40), lat: clamp(w.lat, -90, 90, DEFAULTS.weather.lat), lon: clamp(w.lon, -180, 180, DEFAULTS.weather.lon) };

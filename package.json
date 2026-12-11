@@ -1,7 +1,7 @@
 {
   "name": "dorm-bar",
   "productName": "DoRm-bar",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "description": "도름막대 — 화면 위에 떠 있는 작은 상태 막대(시계·CPU·메모리·날씨·AI 사용량·음악·글자 단축키)",
   "main": "src/main.js",
   "license": "MIT",
@@ -9,8 +9,8 @@
   "scripts": {
     "start": "electron .",
     "mactemp": "sh native/build_mactemp.sh",
-    "dist:mac": "sh native/build_mactemp.sh && electron-builder --mac dmg --arm64 --x64",
-    "dist:win": "electron-builder --win nsis --x64"
+    "dist:mac": "sh native/build_mactemp.sh && electron-builder --mac dmg --arm64 --x64 --publish never",
+    "dist:win": "electron-builder --win nsis --x64 --publish never"
   },
   "devDependencies": {
     "electron": "45.4.1",
@@ -58,7 +58,15 @@
       "createDesktopShortcut": true,
       "shortcutName": "DoRm-bar"
     },
+    "publish": {
+      "provider": "github",
+      "owner": "mfire-math",
+      "repo": "DoRm-bar"
+    },
     "afterPack": "native/adhoc-sign.js"
   },
-  "author": "DoRm-bar contributors"
+  "author": "DoRm-bar contributors",
+  "dependencies": {
+    "electron-updater": "6.8.12"
+  }
 }

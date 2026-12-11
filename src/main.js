@@ -8,6 +8,7 @@ const actions = require('./actions');
 const weather = require('./weather');
 const ai = require('./ai');
 const helper = require('./win-helper');
+const updater = require('./updater');
 
 const IS_MAC = process.platform === 'darwin';
 const STATS_MS = 2000;
@@ -323,6 +324,11 @@ function registerIpc() {
     if (!b || !seen || seen.type !== b.type || seen.value !== b.value) return { ok: false, reason: 'stale' };
     return actions.runButton(b);
   }));
+  ipcMain.handle('press-item', guard(fromBar, (_e, item, seen) => {
+    const t = config.get().itemText[item];
+    if (!t || t.value !== seen) return { ok: false, reason: 'stale' };
+    return actions.runButton({ type: 'text', value: t.value, enter: t.enter });
+  }));
   ipcMain.handle('pick-app', guard(fromSettings, async () => {
     const r = await dialog.showOpenDialog(state.settings, {
       title: '열 앱·파일·폴더 고르기',
@@ -339,6 +345,8 @@ function registerIpc() {
   ipcMain.on('settings', guard(fromBar, openSettings));
   ipcMain.on('providers', guard(fromSettings, () => shell.openPath(ai.ensureProvidersDir())));
   ipcMain.on('capture', guard(fromBar, actions.capture));
+  ipcMain.on('display-off', guard(fromBar, actions.displayOff));
+  ipcMain.on('ai-refresh', guard(fromBar, () => tickAi()));
   ipcMain.on('bar-menu', guard(fromBar, showBarMenu));
   ipcMain.on('through', guard(fromBar, (_e, on) => setClickThrough(on)));
   ipcMain.on('collapse', guard(fromBar, (_e, on) => setCollapsed(!!on)));
@@ -372,6 +380,7 @@ app.whenReady().then(() => {
   if (!registerHotkey('hotkey', config.get().hotkey)) registerHotkey('hotkey', config.DEFAULT_HOTKEY);
   if (!registerHotkey('hideHotkey', config.get().hideHotkey)) registerHotkey('hideHotkey', config.DEFAULT_HIDE_HOTKEY);
   every(STATS_MS, tickStats);
+  state.timers.push(...updater.start());   // 새 버전 확인(윈도우는 자동 설치)
   every(WEATHER_MS, tickWeather);
   every(AI_MS, tickAi);
   every(MUSIC_MS, tickMusic);
