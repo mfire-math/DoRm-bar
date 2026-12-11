@@ -59,7 +59,7 @@ const REFOCUS_JXA = `ObjC.import('CoreGraphics'); ObjC.import('AppKit');
 function run(argv) {
   const me = Number(argv[0]);
   const front = $.NSWorkspace.sharedWorkspace.frontmostApplication;
-  if (!front) return 'fail';
+  if (!front || front.isNil()) return 'fail';
   if (front.processIdentifier !== me) return 'skip';
   const list = ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo($.kCGWindowListOptionOnScreenOnly | $.kCGWindowListExcludeDesktopElements, 0))) || [];
   const w = list.find((x) => x.kCGWindowLayer === 0 && x.kCGWindowOwnerPID !== me && x.kCGWindowAlpha > 0);
