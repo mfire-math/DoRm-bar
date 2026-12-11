@@ -65,10 +65,19 @@ function modifySettings(change) {
     const real = fs.existsSync(f) ? fs.realpathSync(f) : f;
     const mode = mtime !== null ? fs.statSync(real).mode & 0o777 : 0o600;
     const out = `${JSON.stringify(conf, null, 2)}\n`;
-    if (mtime === null) {   // 새로 만들 때: 그새 생겼으면 실패 → 다시
-      try { fs.writeFileSync(real, out, { flag: 'wx', mode }); return; } catch (e) { if (e.code === 'EEXIST') continue; throw e; }
-    }
     const tmp = `${real}.dorm-${process.pid}-${Date.now()}`;
+    if (mtime === null) {   // 새로 만들 때: 임시 파일에 다 쓴 뒤 대상이 없을 때만 설치(그새 생겼으면 다시, 반쯤 쓴 파일이 남지 않게)
+      try {
+        fs.writeFileSync(tmp, out, { flag: 'wx', mode });
+        fs.linkSync(tmp, real);
+        fs.unlinkSync(tmp);
+        return;
+      } catch (e) {
+        try { fs.unlinkSync(tmp); } catch { /* 없음 */ }
+        if (e.code === 'EEXIST') continue;
+        throw e;
+      }
+    }
     try {
       fs.writeFileSync(tmp, out, { flag: 'wx', mode });
       fs.chmodSync(tmp, mode);
