@@ -64,13 +64,20 @@ function run(argv) {
   const w = list.find((x) => x.kCGWindowLayer === 0 && x.kCGWindowOwnerPID !== me && x.kCGWindowAlpha > 0);
   if (!w) return 'none';
   $.NSRunningApplication.runningApplicationWithProcessIdentifier(w.kCGWindowOwnerPID).activateWithOptions(0);
-  return 'back';
+  for (let i = 0; i < 20; i++) {   // 정말 앞으로 왔는지 확인(최대 0.5초)
+    $.NSRunLoop.currentRunLoop.runUntilDate($.NSDate.dateWithTimeIntervalSinceNow(0.025));
+    const f = $.NSWorkspace.sharedWorkspace.frontmostApplication;
+    if (f && f.processIdentifier === w.kCGWindowOwnerPID) return 'back';
+  }
+  return 'fail';
 }`;
 const REFOCUS_WAIT_MS = 150;
+/** 보낼 곳이 맨 앞이면 true — 못 돌려놨으면 false(도름막대 자신에 들어가지 않게 안 보냄) */
 async function refocusMac() {
   const r = await new Promise((res) => execFile('/usr/bin/osascript', ['-l', 'JavaScript', '-e', REFOCUS_JXA, String(process.pid)],
-    { timeout: 3000 }, (err, out) => res(err ? '' : String(out).trim())));
+    { timeout: 3000 }, (err, out) => res(err ? 'fail' : String(out).trim())));
   if (r === 'back') await wait(REFOCUS_WAIT_MS);
+  return r === 'back' || r === 'skip';
 }
 
 // 붙여넣기 키: 보통은 V 키를 번호로(keystroke "v"는 한글 입력 상태에서 V 키를 못 찾아 붙여넣기가 빠짐).
@@ -86,7 +93,7 @@ async function pasteKey() {
 async function typeText(text, enter) {
   if (IS_MAC) {
     if (!macTrusted()) return { ok: false, reason: 'permission' };
-    await refocusMac();
+    if (!(await refocusMac())) return { ok: false, reason: 'focus' };
     const lines = [await pasteKey(), ...(enter ? ['delay 0.08', 'key code 36'] : [])];
     const out = await withClipboard(text, () => osa(`tell application "System Events"\n${lines.join('\n')}\nend tell`));
     return { ok: out !== null && out !== false };
@@ -106,7 +113,7 @@ async function typeText(text, enter) {
 async function pressCombo(combo) {
   if (IS_MAC) {
     if (!macTrusted()) return { ok: false, reason: 'permission' };
-    await refocusMac();
+    if (!(await refocusMac())) return { ok: false, reason: 'focus' };
     return { ok: (await osa(keys.macScript(combo))) !== null };
   }
   const cmd = IS_WIN && keys.winCommand(combo);

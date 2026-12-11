@@ -25,6 +25,8 @@
   }
 
   // ── 그리기 ──
+  /** 칸 풍선 도움말 = 값 설명 + 누르면 넣을 글자 */
+  const itemTip = (el) => { el.title = [el.dataset.info, el.dataset.cmd].filter(Boolean).join('\n'); };
   const pctClass = (v, warn = 70, bad = 90) => (v >= bad ? 'lv3' : v >= warn ? 'lv2' : '');
   const setText = (id, text, cls = '') => { const el = $(id); el.textContent = text; el.className = cls; };
 
@@ -103,7 +105,8 @@
     $('pmBox').hidden = !w?.pm || w.pm.grade < 0;
     if (!$('pmBox').hidden) {
       setText('pm', w.pm.label, `lv${w.pm.grade}`);
-      $('pmBox').title = `PM10 ${w.pm.pm10 ?? '–'} · PM2.5 ${w.pm.pm25 ?? '–'} ㎍/㎥`;
+      $('pmBox').dataset.info = `PM10 ${w.pm.pm10 ?? '–'} · PM2.5 ${w.pm.pm25 ?? '–'} ㎍/㎥`;
+      itemTip($('pmBox'));
     }
   }
 
@@ -259,7 +262,8 @@
     document.querySelectorAll('section[data-page=basic] .item[data-item]').forEach((el) => {
       const t = cfg.itemText?.[el.dataset.item];
       el.classList.toggle('cmd', !!t);
-      el.title = t ? `누르면 입력: ${t.value}${t.enter ? ' ⏎' : ''}` : '';
+      el.dataset.cmd = t ? `누르면 입력: ${t.value}${t.enter ? ' ⏎' : ''}` : '';
+      itemTip(el);
     });
     window.ClassTimer.configure(cfg.timer);
     showPage();
@@ -271,13 +275,13 @@
   $('gear').addEventListener('click', () => window.dorm.openSettings());
   $('capture').addEventListener('click', () => window.dorm.capture());
   $('displayOff').addEventListener('click', () => window.dorm.displayOff());
-  $('aiList').addEventListener('click', () => window.dorm.aiRefresh());   // AI 사용량 누르면 바로 다시 읽기
+  document.querySelector('section[data-page=ai]').addEventListener('click', () => window.dorm.aiRefresh());   // AI 사용량 누르면 바로 다시 읽기
   // 기본 칸 누르면 정해 둔 글자 입력(설정 → 칸 누르면 넣을 글자)
   document.querySelectorAll('section[data-page=basic] .item[data-item]').forEach((el) => {
     el.addEventListener('click', async () => {
       const t = view.cfg?.itemText?.[el.dataset.item];
       if (!t) return;
-      const r = await window.dorm.pressItem(el.dataset.item, t.value);
+      const r = await window.dorm.pressItem(el.dataset.item, { value: t.value, enter: t.enter });
       if (r?.ok !== false || r.reason === 'busy' || r.reason === 'stale') return;
       el.classList.add('lv3');
       setTimeout(() => el.classList.remove('lv3'), 2000);

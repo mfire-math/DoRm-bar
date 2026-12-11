@@ -56,7 +56,7 @@ button:active { background: var(--press); transform: scale(0.94); }
 .item:first-child { border-left: 0; }
 .item.cmd { cursor: pointer; }
 .item.cmd:hover { color: var(--fg); }
-#aiList { cursor: pointer; }
+section[data-page=ai] { cursor: pointer; }
 .item b { color: var(--fg); font-weight: 700; margin-left: 2px; }
 .item small { margin-left: 5px; color: var(--muted); font-size: 11px; }
 .clock b { font-size: 15px; margin-left: 0; font-variant-numeric: tabular-nums; }

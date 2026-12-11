@@ -270,7 +270,9 @@ async function tickWeather() {
   push();
 }
 
-async function tickAi() {
+let aiBusy = null;   // 읽는 중이면 다시 누른 것은 그 결과를 기다림(늦게 온 옛 결과가 새 값을 덮지 않게)
+function tickAi() { return (aiBusy ||= readAiNow().finally(() => { aiBusy = null; })); }
+async function readAiNow() {
   if (!config.get().pages.includes('ai')) return;
   try { state.data.ai = await ai.readAll(config.get().ai, () => config.get().ai.providers); } catch { /* 다음에 */ }
   push();
@@ -312,7 +314,7 @@ function registerIpc() {
     }
     if (cfg.launchAtLogin !== before.launchAtLogin) app.setLoginItemSettings({ openAtLogin: cfg.launchAtLogin });
     if (cfg.weather.lat !== before.weather.lat || cfg.weather.lon !== before.weather.lon) tickWeather();
-    if (JSON.stringify(cfg.ai) !== JSON.stringify(before.ai)) tickAi();
+    if (JSON.stringify(cfg.ai) !== JSON.stringify(before.ai)) Promise.resolve(aiBusy).then(tickAi);   // 읽던 것(옛 설정) 끝나고 새 설정으로
     if (!cfg.dock.autoHide) setCollapsed(false);
     applyLook();
     sendSettings();
@@ -326,7 +328,7 @@ function registerIpc() {
   }));
   ipcMain.handle('press-item', guard(fromBar, (_e, item, seen) => {
     const t = config.get().itemText[item];
-    if (!t || t.value !== seen) return { ok: false, reason: 'stale' };
+    if (!t || !seen || t.value !== seen.value || t.enter !== seen.enter) return { ok: false, reason: 'stale' };
     return actions.runButton({ type: 'text', value: t.value, enter: t.enter });
   }));
   ipcMain.handle('pick-app', guard(fromSettings, async () => {
@@ -370,6 +372,8 @@ function resizeBar(w, h) {
 app.on('second-instance', openSettings);
 app.on('window-all-closed', () => {});   // 듣고만 있으면 창이 다 닫혀도 꺼지지 않음
 app.on('will-quit', () => { globalShortcut.unregisterAll(); helper.stop(); state.timers.forEach(clearInterval); });
+
+if (process.platform === 'win32') app.setAppUserModelId('io.github.dormbar');   // 설치본 바로가기와 같아야 알림이 뜸
 
 app.whenReady().then(() => {
   config.load();
