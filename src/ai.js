@@ -245,6 +245,7 @@ function listProviders() {
   return fs.existsSync(dir) ? fs.readdirSync(dir).filter(isProviderName) : [];
 }
 
+const PROVIDER_TIMEOUT_MS = 15000;
 async function userProviders(enabledNow) {
   const dir = providersDir();
   const rows = [];
@@ -253,7 +254,8 @@ async function userProviders(enabledNow) {
     const f = path.join(dir, n);
     try {
       delete require.cache[require.resolve(f)];
-      const items = await require(f).read();
+      // 응답 없는 제공자가 다음 읽기를 막지 않게 15초 제한
+      const items = await Promise.race([require(f).read(), new Promise((_, no) => setTimeout(() => no(new Error('15초 넘게 응답 없음')), PROVIDER_TIMEOUT_MS))]);
       rows.push(...(Array.isArray(items) ? items.slice(0, 8) : []));
     } catch (e) { rows.push({ label: n, text: '오류', sub: String(e.message).slice(0, 60) }); }
   }

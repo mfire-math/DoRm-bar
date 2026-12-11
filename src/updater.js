@@ -23,7 +23,7 @@ const ver = (v) => String(v).replace(/^v/, '').split('-')[0].split('.').map((n) 
 function newer(a, b) {
   const x = ver(a), y = ver(b);
   for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); }
-  return false;
+  return !/-/.test(String(a)) && /-/.test(String(b));   // 숫자가 같으면 정식판(0.3.4)이 미리판(0.3.4-beta.1)보다 새것
 }
 
 async function checkMac() {
