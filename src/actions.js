@@ -53,6 +53,26 @@ async function withClipboard(text, paste) {
 // ───────── 단추 종류별 실행 ─────────
 const macTrusted = () => systemPreferences.isTrustedAccessibilityClient(true);   // 없으면 안내 창이 뜸
 
+// 맥: 일렉트론 창은 패널이어도 누르는 순간 도름막대가 맨 앞 앱이 됨(클릭 시 활성화를 못 막음, 12-11 확인)
+// → 글자·단축키를 보내기 전에, 도름막대가 앞이면 화면 맨 위 일반 창의 앱을 다시 앞으로(그 창이 원래 쓰던 곳)
+const REFOCUS_JXA = `ObjC.import('CoreGraphics'); ObjC.import('AppKit');
+function run(argv) {
+  const me = Number(argv[0]);
+  const front = $.NSWorkspace.sharedWorkspace.frontmostApplication;
+  if (!front || front.processIdentifier !== me) return 'skip';
+  const list = ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo($.kCGWindowListOptionOnScreenOnly | $.kCGWindowListExcludeDesktopElements, 0))) || [];
+  const w = list.find((x) => x.kCGWindowLayer === 0 && x.kCGWindowOwnerPID !== me && x.kCGWindowAlpha > 0);
+  if (!w) return 'none';
+  $.NSRunningApplication.runningApplicationWithProcessIdentifier(w.kCGWindowOwnerPID).activateWithOptions(0);
+  return 'back';
+}`;
+const REFOCUS_WAIT_MS = 150;
+async function refocusMac() {
+  const r = await new Promise((res) => execFile('/usr/bin/osascript', ['-l', 'JavaScript', '-e', REFOCUS_JXA, String(process.pid)],
+    { timeout: 3000 }, (err, out) => res(err ? '' : String(out).trim())));
+  if (r === 'back') await wait(REFOCUS_WAIT_MS);
+}
+
 // 붙여넣기 키: 보통은 V 키를 번호로(keystroke "v"는 한글 입력 상태에서 V 키를 못 찾아 붙여넣기가 빠짐).
 // 드보락·콜맥처럼 V 자리가 다른 자판이면 번호 9가 다른 글자(드보락은 ⌘K)라 글자로 보냄.
 // TODO(확인 필요): 드보락·콜맥 실기 시험 안 함
@@ -66,6 +86,7 @@ async function pasteKey() {
 async function typeText(text, enter) {
   if (IS_MAC) {
     if (!macTrusted()) return { ok: false, reason: 'permission' };
+    await refocusMac();
     const lines = [await pasteKey(), ...(enter ? ['delay 0.08', 'key code 36'] : [])];
     const out = await withClipboard(text, () => osa(`tell application "System Events"\n${lines.join('\n')}\nend tell`));
     return { ok: out !== null && out !== false };
@@ -85,6 +106,7 @@ async function typeText(text, enter) {
 async function pressCombo(combo) {
   if (IS_MAC) {
     if (!macTrusted()) return { ok: false, reason: 'permission' };
+    await refocusMac();
     return { ok: (await osa(keys.macScript(combo))) !== null };
   }
   const cmd = IS_WIN && keys.winCommand(combo);
