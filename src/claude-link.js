@@ -66,7 +66,7 @@ function modifySettings(change) {
     const mode = mtime !== null ? fs.statSync(real).mode & 0o777 : 0o600;
     const out = `${JSON.stringify(conf, null, 2)}\n`;
     if (mtime === null) {   // 새로 만들 때: 그새 생겼으면 실패 → 다시
-      try { fs.writeFileSync(real, out, { flag: 'wx', mode }); return; } catch { continue; }
+      try { fs.writeFileSync(real, out, { flag: 'wx', mode }); return; } catch (e) { if (e.code === 'EEXIST') continue; throw e; }
     }
     const tmp = `${real}.dorm-${process.pid}-${Date.now()}`;
     try {
