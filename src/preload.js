@@ -16,6 +16,7 @@ contextBridge.exposeInMainWorld('dorm', {
   openSettings: () => ipcRenderer.send('settings'),
   openProviders: () => ipcRenderer.send('providers'),
   listProviders: () => ipcRenderer.invoke('providers:list'),
+  claudeLink: (what) => ipcRenderer.invoke(`claude-link:${what === 'connect' || what === 'disconnect' ? what : 'status'}`),
   capture: () => ipcRenderer.send('capture'),
   pressItem: (item, seen) => ipcRenderer.invoke('press-item', item, seen),
   displayOff: () => ipcRenderer.send('display-off'),

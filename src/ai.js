@@ -8,6 +8,7 @@ const os = require('os');
 const path = require('path');
 const { app } = require('electron');
 const { isProviderName } = require('./config');
+const claudeLink = require('./claude-link');
 
 const FIVE_HOURS = 5 * 3600 * 1000;
 const DAY = 86400000;
@@ -64,7 +65,30 @@ function dayLeftPct(startPct, nowPct, daysLeft) {
   return Math.max(0, Math.min(100, ((share - (nowPct - startPct)) / share) * 100));
 }
 
+/** 상태줄로 받은 Claude 실제 % → 동그라미 한 줄(없으면 null)
+ *  오늘 몫 여유 = 7일 중 오늘까지 쓸 수 있는 몫(N일째 × 100/7)에서 쓴 만큼 뺀 것 ÷ 하루 몫(남은 몫은 다음 날로) */
+function claudeLinked() {
+  const u = claudeLink.readUsage();
+  if (!u) return null;
+  const now = Date.now() / 1000;
+  const used = (w) => (w.resetsAt && w.resetsAt < now ? 0 : w.used);   // 초기화 시각이 지났으면 0
+  const rings = [];
+  if (u.five) rings.push({ k: 'h5', name: '5시간', pct: used(u.five) });
+  if (u.seven) {
+    rings.push({ k: 'week', name: '주간', pct: used(u.seven) });
+    if (u.seven.resetsAt > now) {
+      const dayN = Math.min(7, Math.max(1, Math.ceil(7 - (u.seven.resetsAt - now) / 86400)));
+      const share = 100 / 7;
+      rings.push({ k: 'day', name: '오늘 몫 여유', pct: Math.max(0, Math.min(100, ((dayN * share - u.seven.used) / share) * 100)) });
+    }
+  }
+  const ago = Math.round((Date.now() - u.at) / 60000);
+  return { label: 'Claude', short: 'Cl', rings, sub: `상태줄 기록 · ${ago < 1 ? '방금' : `${ago}분 전`}` };
+}
+
 function claudeCode(dirs, lim = {}) {
+  const linked = dirs.length ? claudeLinked() : null;   // Claude를 꺼 둔(폴더 비움) 사람은 안 보임
+  if (linked) return [linked];   // 실제 %가 있으면 토큰 세기는 안 함
   const h5 = lim.claude5h || 0, wk = lim.claudeWeek || 0;   // 내가 정한 토큰 한도(0 = 안 씀)
   const since = Math.min(startOfToday(), Date.now() - (wk ? WEEK : FIVE_HOURS));
   const seen = new Set();
@@ -290,4 +314,4 @@ async function readAll(cfg, enabledNow) {
   return rows.map(clean);
 }
 
-module.exports = { readAll, ensureProvidersDir, listProviders };
+module.exports = { claudeCode, readAll, ensureProvidersDir, listProviders };

@@ -229,6 +229,21 @@
     flash(btn);
   }
 
+  // Claude 실제 사용량 연결
+  async function showClaudeLink(r) {
+    r = r || await window.dorm.claudeLink('status');
+    const ago = r.lastAt ? Math.round((Date.now() - r.lastAt) / 60000) : null;
+    $('claudeLinkBtn').textContent = r.connected ? '연결 끊기' : '연결';
+    $('claudeLinkMsg').textContent = r.error || (r.connected
+      ? (ago == null ? '연결됨 · Claude Code를 한 번 쓰면 값이 들어옵니다' : `연결됨 · 마지막 값 ${ago < 1 ? '방금' : `${ago}분 전`}`)
+      : '연결 안 됨');
+  }
+  $('claudeLinkBtn').addEventListener('click', async () => {
+    const st = await window.dorm.claudeLink('status');
+    showClaudeLink(await window.dorm.claudeLink(st.connected ? 'disconnect' : 'connect'));
+  });
+  showClaudeLink();
+
   $('saveAi').addEventListener('click', async (e) => {
     const providers = [...document.querySelectorAll('#providers input:checked')].map((b) => b.value);
     await save({ ai: { claudeDirs: lines('claudeDirs'), codexDirs: lines('codexDirs'), jsonFiles: lines('jsonFiles'), providers, claude5h: man('claude5h'), claudeWeek: man('claudeWeek') } });

@@ -9,6 +9,7 @@ const weather = require('./weather');
 const ai = require('./ai');
 const helper = require('./win-helper');
 const updater = require('./updater');
+const claudeLink = require('./claude-link');
 
 const IS_MAC = process.platform === 'darwin';
 const STATS_MS = 2000;
@@ -341,6 +342,11 @@ function registerIpc() {
   }));
   ipcMain.handle('media', guard(fromBar, async (_e, cmd) => { await actions.media(cmd); setTimeout(tickMusic, 500); }));
   ipcMain.handle('geo', guard(fromSettings, (_e, q) => weather.searchPlace(q).catch(() => [])));
+  // Claude 사용량 연결(상태줄) — 실패하면 {error}
+  const linkCall = (fn) => guard(fromSettings, () => { try { const r = fn(); tickAi(); return r; } catch (e) { return { error: String(e.message || e).slice(0, 120) }; } });
+  ipcMain.handle('claude-link:status', linkCall(claudeLink.status));
+  ipcMain.handle('claude-link:connect', linkCall(claudeLink.connect));
+  ipcMain.handle('claude-link:disconnect', linkCall(claudeLink.disconnect));
   ipcMain.handle('providers:list', guard(fromSettings, () => ai.listProviders()));
   ipcMain.on('size', guard(fromBar, (_e, w, h) => resizeBar(w, h)));
   ipcMain.on('page', guard(fromBar, (_e, i) => { config.update({ page: i }); tickMusic(); }));

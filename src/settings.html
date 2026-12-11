@@ -85,7 +85,11 @@
   <section>
     <h2>AI 사용량</h2>
     <p class="hint">기본 기능(Claude Code·코덱스·JSON 파일)은 내 컴퓨터 안의 파일만 읽고 인터넷으로 보내지 않습니다.</p>
-    <p class="hint">동그라미는 바깥부터 5시간 · 주간(Claude는 최근 7일) · 오늘 하루 몫 여유(남은 한도 ÷ 남은 날)입니다. Claude 한도는 공식 값이 없어 내가 적은 숫자 기준 어림값입니다.</p>
+    <p class="hint">동그라미는 바깥부터 5시간 · 주간 · 오늘 하루 몫 여유입니다.</p>
+    <div class="field"><b>Claude 실제 사용량 연결</b>
+      <div class="row"><button id="claudeLinkBtn">연결</button> <span id="claudeLinkMsg" class="hint"></span></div>
+      <p class="hint">누르면 Claude Code 상태줄(~/.claude/settings.json)에 도름막대를 끼워 5시간·주간 실제 %를 받습니다. 쓰던 상태줄은 그대로 보이고, 끊으면 원래대로 돌아갑니다. Claude Code를 한 번 쓴 뒤부터 보입니다. 받은 값은 내 컴퓨터 안에만 둡니다.</p></div>
+    <p class="hint">연결하지 않으면 Claude는 내 기록의 토큰 수를 셉니다(아래에 내 한도를 적으면 그 기준 어림값 동그라미).</p>
     <label class="field">Claude Code 기록 폴더(한 줄에 하나)<textarea id="claudeDirs" rows="2"></textarea></label>
     <div class="field">Claude 한도(만 토큰 · 비우면 글자로만 표시)
       <div class="row"><label>5시간 <input id="claude5h" class="lim" type="number" min="0" step="1"></label>
