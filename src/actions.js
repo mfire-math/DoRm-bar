@@ -211,9 +211,39 @@ async function runButton(b) {
 }
 
 // ───────── 음악 ─────────
-// 맥: 켜져 있는 음악 앱(Spotify 먼저, 없으면 음악 앱)을 AppleScript로 조종. 윈도우: 미디어 키(어떤 음악 앱이든)
+// 윈도우: 미디어 키(어떤 앱·사이트든). 맥: 시스템이 "지금 재생 중"으로 아는 것(음악 앱·크롬·사파리 사이트)을 조종.
+// 맥의 MediaRemote는 애플 비공개 기능이라 macOS에 따라 안 될 수 있음 → 그때는 켜져 있는 Spotify·음악 앱을 AppleScript로.
+// 이전·다음은 사이트가 지원할 때만 됨(유튜브 낱개 영상은 '이전'이 없음).
+// TODO(확인 필요): macOS 26에서만 시험함(13~15는 안 해 봄)
 const MAC_PLAYERS = ['Spotify', 'Music'];
 const MAC_CMD = { play: 'playpause', next: 'next track', prev: 'previous track' };
+const REMOTE_CODE = { play: 2, next: 4, prev: 5 };
+const REMOTE_JXA = `ObjC.import('Foundation');
+$.NSBundle.bundleWithPath('/System/Library/PrivateFrameworks/MediaRemote.framework/').load;
+ObjC.bindFunction('MRMediaRemoteSendCommand', ['bool', ['int', 'id']]);
+function run(argv) {
+  const R = $.NSClassFromString('MRNowPlayingRequest');
+  let app = '';
+  try { app = ObjC.unwrap(R.localNowPlayingPlayerPath.client.bundleIdentifier) || ''; } catch (e) {}
+  if (!app) return '{}';
+  if (argv[0] !== 'info') {
+    const sent = $.MRMediaRemoteSendCommand(Number(argv[0]), $());
+    $.NSRunLoop.currentRunLoop.runUntilDate($.NSDate.dateWithTimeIntervalSinceNow(0.2));
+    return JSON.stringify({ sent: !!sent });
+  }
+  const info = R.localNowPlayingItem.nowPlayingInfo;
+  const get = (k) => { try { return String(ObjC.unwrap(info.valueForKey('kMRMediaRemoteNowPlayingInfo' + k)) || ''); } catch (e) { return ''; } };
+  return JSON.stringify({ app: app, title: get('Title'), artist: get('Artist'), playing: !!R.localIsPlaying });
+}`;
+
+/** 맥의 "지금 재생 중"에 묻거나(info) 명령 번호를 보냄. 재생 중인 것이 없거나 안 되면 {} */
+function macRemote(arg) {
+  return new Promise((res) => {
+    execFile('/usr/bin/osascript', ['-l', 'JavaScript', '-e', REMOTE_JXA, String(arg)], { timeout: 5000 }, (err, out) => {
+      try { res(err ? {} : JSON.parse(out)); } catch { res({}); }
+    });
+  });
+}
 
 async function macPlayer() {
   for (const p of MAC_PLAYERS) {
@@ -223,9 +253,10 @@ async function macPlayer() {
 }
 
 async function media(cmd) {
-  if (!MAC_CMD[cmd]) return;
+  if (!Object.hasOwn(MAC_CMD, cmd)) return;
   if (IS_WIN) { await helper.send(cmd); return; }
   if (!IS_MAC) return;
+  if ((await macRemote(REMOTE_CODE[cmd])).sent) return;
   const p = (await macPlayer()) || (cmd === 'play' ? 'Music' : null);
   if (p) await osa(`tell application "${p}" to ${MAC_CMD[cmd]}`);
 }
@@ -233,6 +264,9 @@ async function media(cmd) {
 /** 지금 곡(맥만) — {title, playing} 또는 null */
 async function nowPlaying() {
   if (!IS_MAC) return null;
+  const now = await macRemote('info');
+  if (now.title) return { title: now.artist ? `${now.title} — ${now.artist}` : now.title, playing: now.playing };
+  if (now.app) return null;   // 제목 없는 것을 재생 중 — 단추가 조종하지 않는 다른 앱의 곡을 보여 주지 않음
   const p = await macPlayer();
   if (!p) return null;
   const out = await osa(`tell application "${p}"\nif player state is stopped then return ""\nreturn (player state as text) & "|" & (name of current track) & " — " & (artist of current track)\nend tell`);
