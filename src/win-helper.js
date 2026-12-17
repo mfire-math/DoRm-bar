@@ -3,10 +3,12 @@
 const { spawn, execFile } = require('child_process');
 
 const KEY_SCRIPT = `
-$sig = '[DllImport("user32.dll")] public static extern void keybd_event(byte b, byte s, uint f, UIntPtr e);'
+$sig = '[DllImport("user32.dll")] public static extern void keybd_event(byte b, byte s, uint f, UIntPtr e); [DllImport("user32.dll")] public static extern uint MapVirtualKey(uint c, uint t);'
 Add-Type -MemberDefinition $sig -Name K -Namespace DormBar
-function Down($vk, $ext) { [DormBar.K]::keybd_event($vk, 0, $ext, [UIntPtr]::Zero) }
-function Up($vk, $ext) { [DormBar.K]::keybd_event($vk, 0, $ext + 2, [UIntPtr]::Zero) }
+# 자판 위치 번호(스캔 코드)도 함께 보냄 - 번호로 키를 알아보는 프로그램(에어키, 원격 접속 등)에서도 단축키가 먹게
+function Scan($vk) { [byte]([DormBar.K]::MapVirtualKey($vk, 0) -band 0xFF) }
+function Down($vk, $ext) { [DormBar.K]::keybd_event($vk, (Scan $vk), $ext, [UIntPtr]::Zero) }
+function Up($vk, $ext) { [DormBar.K]::keybd_event($vk, (Scan $vk), $ext + 2, [UIntPtr]::Zero) }
 function Tap($vk, $ext) { Down $vk $ext; Up $vk $ext }
 [Console]::Out.WriteLine('READY')
 while ($null -ne ($line = [Console]::In.ReadLine())) {
@@ -20,9 +22,9 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
       # keys 수정키들|키|확장  예) keys 17,16|52|0  = Ctrl+Shift+4
       if ($line -match '^keys ([0-9,]*)\|([0-9]+)\|([01])$') {
         $mods = @($Matches[1] -split ',' | Where-Object { $_ -ne '' } | ForEach-Object { [byte]$_ })
-        foreach ($m in $mods) { Down $m 0 }
+        foreach ($m in $mods) { Down $m ([int]($m -eq 0x5B)) }
         Tap ([byte]$Matches[2]) ([int]$Matches[3])
-        [array]::Reverse($mods); foreach ($m in $mods) { Up $m 0 }
+        [array]::Reverse($mods); foreach ($m in $mods) { Up $m ([int]($m -eq 0x5B)) }
       }
     }
   }

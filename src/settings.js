@@ -79,19 +79,22 @@
     chipList($('items'), Object.entries(ITEM_NAMES), local.items || cfg.items, (n) => saveList('items', n));
   }
 
-  /** 칸을 누르면 넣을 글자(입력 중인 칸은 다시 그리지 않음) */
+  /** 칸을 누르면 할 일: 글자 또는 단축키(입력 중인 칸은 다시 그리지 않음) */
   function renderItemText() {
     const box = $('itemText');
     if (box.contains(document.activeElement)) return;
     box.replaceChildren(...Object.entries(ITEM_NAMES).map(([k, name]) => {
-      const t = cfg.itemText[k] || { value: '', enter: true };
+      const t = cfg.itemText[k] || { type: 'text', value: '', enter: true };
       const row = document.createElement('div');
       row.className = 'row itx';
-      row.innerHTML = '<span class="nm"></span><input class="v" maxlength="500" placeholder="넣을 글자"><label><input type="checkbox" class="e"> 엔터</label>';
+      row.innerHTML = '<span class="nm"></span><select class="t"><option value="text">글자</option><option value="key">단축키</option></select><input class="v" maxlength="500"><span class="extra"></span>';
       row.querySelector('.nm').textContent = name;
       row.querySelector('.v').value = t.value;
-      row.querySelector('.e').checked = t.enter;
+      row.querySelector('.t').value = t.type;
       row.dataset.k = k;
+      const setup = (enter) => window.ButtonEditor.setupInput(row, row.querySelector('.t').value, row.querySelector('.v'), row.querySelector('.extra'), enter);
+      row.querySelector('.t').addEventListener('change', () => { row.querySelector('.v').value = ''; setup(true); });
+      setup(t.enter);
       row.addEventListener('change', saveItemText);
       return row;
     }));
@@ -100,7 +103,7 @@
     const out = {};
     $('itemText').querySelectorAll('.itx').forEach((r) => {
       const value = r.querySelector('.v').value.trim();
-      if (value) out[r.dataset.k] = { value, enter: r.querySelector('.e').checked };
+      if (value) out[r.dataset.k] = { type: r.querySelector('.t').value, value, enter: !!r.querySelector('.enter')?.checked };
     });
     save({ itemText: out });
   }

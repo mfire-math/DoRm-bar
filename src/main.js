@@ -329,8 +329,8 @@ function registerIpc() {
   }));
   ipcMain.handle('press-item', guard(fromBar, (_e, item, seen) => {
     const t = config.get().itemText[item];
-    if (!t || !seen || t.value !== seen.value || t.enter !== seen.enter) return { ok: false, reason: 'stale' };
-    return actions.runButton({ type: 'text', value: t.value, enter: t.enter });
+    if (!t || !seen || t.type !== seen.type || t.value !== seen.value || t.enter !== seen.enter) return { ok: false, reason: 'stale' };
+    return actions.runButton(t);
   }));
   ipcMain.handle('pick-app', guard(fromSettings, async () => {
     const r = await dialog.showOpenDialog(state.settings, {

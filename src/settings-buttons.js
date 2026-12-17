@@ -39,15 +39,71 @@ window.ButtonEditor = (() => {
     return row;
   }
 
+  const isWin = window.dorm.platform === 'win32';
+  const MODS = [['Ctrl', 'Ctrl'], ['Alt', isWin ? 'Alt' : 'Option'], ['Shift', 'Shift'], ['Cmd', isWin ? '윈도우' : '⌘']];
+  const PICK_KEYS = [...'1234567890', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ', ...Array.from({ length: 12 }, (_, i) => `F${i + 1}`), ...Object.values(CODE_NAMES)];
+
+  /** 단축키를 누르지 않고 고르는 줄(다른 프로그램이 먼저 가로채는 조합용). 고르면 input에 적음 */
+  function keyPicker(input) {
+    const box = document.createElement('div');
+    box.className = 'keypick';
+    const parts = input.value.split('+');
+    const key = document.createElement('select');
+    key.add(new Option('키 고르기', ''));
+    PICK_KEYS.forEach((k) => key.add(new Option(k, k)));
+    key.value = parts.at(-1);
+    if (key.selectedIndex < 0) key.value = '';
+    const checks = MODS.map(([mod, name]) => {
+      const label = document.createElement('label');
+      const c = document.createElement('input');
+      c.type = 'checkbox';
+      c.value = mod;
+      c.checked = parts.slice(0, -1).includes(mod);
+      label.append(c, ` ${name}`);
+      box.append(label);
+      return c;
+    });
+    const clear = document.createElement('button');
+    clear.textContent = '지우기';
+    box.append(key, clear);
+    // 바뀐 신호(change)는 줄까지 올라가서 기본 칸은 바로 저장됨
+    box.addEventListener('change', () => { input.value = key.value ? [...checks.filter((c) => c.checked).map((c) => c.value), key.value].join('+') : ''; });
+    clear.addEventListener('click', () => {
+      key.value = '';
+      checks.forEach((c) => { c.checked = false; });
+      key.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    return box;
+  }
+
+  /** 글자·단축키 값 칸(내 단추와 기본 칸이 함께 씀): 글자는 엔터 체크, 단축키는 ▾ 고르기 */
+  function setupInput(row, type, input, extra, enter) {
+    input.placeholder = PLACEHOLDER[type];
+    input.readOnly = type === 'key';
+    extra.replaceChildren();
+    row.querySelector('.keypick')?.remove();
+    if (type === 'text') {
+      extra.innerHTML = '<label><input type="checkbox" class="enter"> 엔터</label>';
+      extra.querySelector('.enter').checked = !!enter;
+    } else if (type === 'key') {
+      const open = document.createElement('button');
+      open.textContent = '▾';
+      open.title = '목록에서 고르기';
+      open.addEventListener('click', () => {
+        const old = row.querySelector('.keypick');
+        if (old) old.remove(); else row.append(keyPicker(input));
+      });
+      extra.append(open);
+    }
+  }
+
   /** 종류에 맞게 값 칸 안내·엔터 체크·📂 단추를 바꿈 */
   function setupType(row, b) {
     const type = row.querySelector('.type').value;
     const input = row.querySelector('.value');
     const extra = row.querySelector('.extra');
-    input.placeholder = PLACEHOLDER[type];
-    input.readOnly = type === 'key';
+    setupInput(row, type, input, extra, b.enter);
     input.hidden = type === 'zoom';
-    extra.replaceChildren();
     if (type === 'zoom') {   // 값 칸 대신 크게·작게 고르기
       const pick = document.createElement('select');
       pick.className = 'zoomDir';
@@ -58,10 +114,7 @@ window.ButtonEditor = (() => {
       pick.addEventListener('change', () => { input.value = pick.value; });
       extra.append(pick);
     }
-    if (type === 'text') {
-      extra.innerHTML = '<label><input type="checkbox" class="enter"> 엔터</label>';
-      extra.querySelector('.enter').checked = !!b.enter;
-    } else if (type === 'app') {
+    if (type === 'app') {
       const pick = document.createElement('button');
       pick.textContent = '📂';
       pick.title = '고르기';
@@ -72,12 +125,15 @@ window.ButtonEditor = (() => {
 
   // 단축키 칸: 누른 조합을 그대로 기록
   document.addEventListener('keydown', (e) => {
-    const input = e.target.closest?.('.snip .value');
-    if (!input || input.closest('.snip').querySelector('.type').value !== 'key') return;
+    const input = e.target.closest?.('.snip .value, .itx .v');
+    if (!input || input.closest('.snip, .itx').querySelector('.type, .t').value !== 'key') return;
     if (e.key === 'Tab' && !e.ctrlKey && !e.altKey && !e.metaKey) return;   // Tab·Shift+Tab은 다음 칸으로
     e.preventDefault();
     const combo = comboFromEvent(e);
-    if (combo) input.value = combo;
+    if (!combo) return;
+    input.value = combo;
+    input.closest('.snip, .itx').querySelector('.keypick')?.replaceWith(keyPicker(input));
+    input.dispatchEvent(new Event('change', { bubbles: true }));   // 기본 칸은 바로 저장
   }, true);
 
   /**
@@ -206,5 +262,5 @@ window.ButtonEditor = (() => {
     return { custom, pages };
   }
 
-  return { render, addPage, collect, sortable, dragHandle };
+  return { render, addPage, collect, sortable, dragHandle, setupInput };
 })();
