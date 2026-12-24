@@ -1,7 +1,8 @@
 // 도름막대(DoRm-bar) — 화면 위에 떠 있는 작은 상태 막대
 const path = require('path');
 const { pathToFileURL } = require('url');
-const { app, BrowserWindow, Tray, Menu, ipcMain, screen, globalShortcut, nativeImage, shell, dialog } = require('electron');
+const fs = require('fs');
+const { app, BrowserWindow, Tray, Menu, ipcMain, screen, globalShortcut, nativeImage, shell, dialog, Notification, systemPreferences } = require('electron');
 const config = require('./config');
 const stats = require('./stats');
 const actions = require('./actions');
@@ -168,6 +169,14 @@ function openSettings() {
   });
   win.loadFile(path.join(__dirname, 'settings.html'));
   blockNavigation(win);
+  // 내 단추·AI를 바꾸고 저장 안 한 채 닫으면 물어봄(화면이 beforeunload로 닫기를 막았을 때만 옴)
+  win.webContents.on('will-prevent-unload', (e) => {
+    const r = dialog.showMessageBoxSync(win, {
+      type: 'question', buttons: ['저장 안 하고 닫기', '돌아가기'], defaultId: 1, cancelId: 1,
+      message: '저장하지 않은 내용이 있어요', detail: "'내 단추 저장'이나 'AI 저장'을 누르지 않은 바뀐 내용은 닫으면 사라집니다.",
+    });
+    if (r === 0) e.preventDefault();   // 닫기
+  });
   if (IS_MAC) app.focus({ steal: true });
   state.settings = win;
 }
@@ -190,6 +199,7 @@ function updateTray() {
     { label: '위치 처음으로', click: resetPos },
     { type: 'separator' },
     { label: '설정…', click: openSettings },
+    { label: `새 버전 확인 (지금 ${app.getVersion()})`, click: () => updater.checkNow() },
     { label: '끝내기', click: () => app.quit() },
   ]));
 }
@@ -258,7 +268,13 @@ function registerHotkey(name, key) {
 function push() { state.bar?.webContents.send('data', state.data); }
 function sendSettings() { state.settings?.isDestroyed() === false && state.settings.webContents.send('cfg', config.get()); }
 
+let statsBusy = false;   // 온도 읽기 등이 늦어지면 다음 차례는 건너뜀(프로그램이 겹쳐 돌지 않게)
 async function tickStats() {
+  if (statsBusy) return;
+  statsBusy = true;
+  try { await readStats(); } catch { /* 다음 차례에 다시 */ } finally { statsBusy = false; }
+}
+async function readStats() {
   const items = config.get().items;
   const [mem, temp, net] = await Promise.all([stats.memPercent(), stats.temperature(), items.includes('net') ? stats.netSpeed() : null]);
   Object.assign(state.data, { cpu: stats.cpuPercent(), mem, temp, net, disk: items.includes('disk') ? stats.disk() : null });
@@ -299,28 +315,89 @@ const fromBar = (e) => fromWin(e, state.bar, 'bar.html');
 const fromSettings = (e) => fromWin(e, state.settings, 'settings.html');
 const guard = (check, fn) => (e, ...a) => (check(e) ? fn(e, ...a) : undefined);
 
+/** 설정 바꾸기(설정 창·가져오기 공통): 단축키는 등록돼야만 저장, 바뀐 것에 따라 다시 읽기 */
+function applyPatch(patch) {
+  const before = config.get();
+  const p = { ...(patch || {}) };
+  if (p.timer) p.timer = { ...before.timer, ...p.timer };   // 타이머·자리는 바뀐 칸만 옴
+  if (p.dock) p.dock = { ...before.dock, ...p.dock };
+  const changed = Object.keys(HOTKEY_ACTIONS).filter((n) => p[n] !== undefined && p[n] !== before[n]);
+  changed.forEach((n) => { if (!registerHotkey(n, p[n])) delete p[n]; });   // 등록돼야만 저장
+  let cfg;
+  try { cfg = config.update(p); } catch (err) {
+    changed.forEach((n) => { if (p[n]) registerHotkey(n, before[n]); });   // 저장 실패 → 실제 단축키도 원래대로
+    throw err;
+  }
+  if (cfg.launchAtLogin !== before.launchAtLogin) app.setLoginItemSettings({ openAtLogin: cfg.launchAtLogin });
+  if (cfg.weather.lat !== before.weather.lat || cfg.weather.lon !== before.weather.lon) tickWeather();
+  if (JSON.stringify(cfg.ai) !== JSON.stringify(before.ai)) Promise.resolve(aiBusy).then(tickAi);   // 읽던 것(옛 설정) 끝나고 새 설정으로
+  if (!cfg.dock.autoHide) setCollapsed(false);
+  applyLook();
+  sendSettings();
+  return cfg;
+}
+
+// ───────── 맥 권한 · 설정 옮기기 ─────────
+const PERM_PANES = {   // 화면이 보내는 것은 이름뿐, 여는 주소는 여기 정해 둔 것만
+  accessibility: 'x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility',
+  screen: 'x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture',
+};
+/** 맥만: 손쉬운 사용(글자·단축키 단추) · 화면 기록(캡처) 권한이 켜졌는지 */
+function permStatus() {
+  if (!IS_MAC) return null;
+  return {
+    accessibility: systemPreferences.isTrustedAccessibilityClient(false),   // false = 묻는 창을 띄우지 않고 확인만
+    screen: systemPreferences.getMediaAccessStatus('screen') === 'granted',
+  };
+}
+
+// 다른 컴퓨터로 옮길 때 빼는 것: 자리·보던 페이지(화면마다 다름), 첫 안내, 켠 제공자(.js를 실행하니 그 컴퓨터에서 직접 켬)
+const NOT_EXPORTED = ['pos', 'page', 'welcomed'];
+const MAX_IMPORT_BYTES = 1024 * 1024;
+
+async function exportConfig() {
+  const r = await dialog.showSaveDialog(state.settings, { title: '설정 내보내기', defaultPath: path.join(app.getPath('documents'), '도름막대-설정.json'), filters: [{ name: 'JSON', extensions: ['json'] }] });
+  if (r.canceled || !r.filePath) return { ok: false };
+  const out = { ...config.get() };
+  NOT_EXPORTED.forEach((k) => delete out[k]);
+  out.ai = { ...out.ai, providers: [] };
+  try { fs.writeFileSync(r.filePath, JSON.stringify({ dormBar: app.getVersion(), ...out }, null, 2)); return { ok: true }; } catch (e) { return { ok: false, error: String(e.message || e).slice(0, 120) }; }
+}
+
+async function importConfig() {
+  const r = await dialog.showOpenDialog(state.settings, { title: '설정 가져오기', properties: ['openFile'], filters: [{ name: 'JSON', extensions: ['json'] }] });
+  if (r.canceled || !r.filePaths[0]) return { ok: false };
+  try {
+    if (fs.statSync(r.filePaths[0]).size > MAX_IMPORT_BYTES) throw new Error('파일이 너무 큽니다');
+    const raw = JSON.parse(fs.readFileSync(r.filePaths[0], 'utf8'));
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('도름막대 설정 파일이 아닙니다');
+    const patch = {};
+    Object.keys(config.get()).forEach((k) => { if (k in raw && !NOT_EXPORTED.includes(k)) patch[k] = raw[k]; });
+    if (patch.ai) patch.ai = { ...patch.ai, providers: config.get().ai.providers };   // 켠 제공자는 이 컴퓨터 것 그대로
+    if (!Object.keys(patch).length) throw new Error('도름막대 설정 파일이 아닙니다');
+    applyPatch({ ...patch, page: 0 });
+    state.bar?.webContents.send('cfg', config.get());
+    return { ok: true };
+  } catch (e) { return { ok: false, error: String(e.message || e).slice(0, 120) }; }
+}
+
+/** 처음 켰을 때 한 번만: 어디를 누르면 되는지 */
+function welcome() {
+  if (config.get().welcomed) return;
+  try { config.update({ welcomed: true }); } catch { return; }
+  if (!Notification.isSupported()) return;
+  const n = new Notification({
+    title: '도름막대가 켜졌어요',
+    body: `막대 오른쪽 끝 ⚙ = 설정 · 오른쪽 클릭 = 크기·투명도 · ⠿ 끌기 = 옮기기. ${IS_MAC ? '위쪽 메뉴 막대' : '오른쪽 아래 트레이'}의 아이콘으로도 엽니다.`,
+  });
+  n.on('click', openSettings);
+  state.welcome = n;   // 붙잡아 둠(놓치면 눌러도 반응 없음)
+  n.show();
+}
+
 function registerIpc() {
   ipcMain.handle('cfg:get', guard((e) => fromBar(e) || fromSettings(e), () => config.get()));
-  ipcMain.handle('cfg:set', guard(fromSettings, (_e, patch) => {
-    const before = config.get();
-    const p = { ...(patch || {}) };
-    if (p.timer) p.timer = { ...before.timer, ...p.timer };   // 타이머·자리는 바뀐 칸만 옴
-    if (p.dock) p.dock = { ...before.dock, ...p.dock };
-    const changed = Object.keys(HOTKEY_ACTIONS).filter((n) => p[n] !== undefined && p[n] !== before[n]);
-    changed.forEach((n) => { if (!registerHotkey(n, p[n])) delete p[n]; });   // 등록돼야만 저장
-    let cfg;
-    try { cfg = config.update(p); } catch (err) {
-      changed.forEach((n) => { if (p[n]) registerHotkey(n, before[n]); });   // 저장 실패 → 실제 단축키도 원래대로
-      throw err;
-    }
-    if (cfg.launchAtLogin !== before.launchAtLogin) app.setLoginItemSettings({ openAtLogin: cfg.launchAtLogin });
-    if (cfg.weather.lat !== before.weather.lat || cfg.weather.lon !== before.weather.lon) tickWeather();
-    if (JSON.stringify(cfg.ai) !== JSON.stringify(before.ai)) Promise.resolve(aiBusy).then(tickAi);   // 읽던 것(옛 설정) 끝나고 새 설정으로
-    if (!cfg.dock.autoHide) setCollapsed(false);
-    applyLook();
-    sendSettings();
-    return cfg;
-  }));
+  ipcMain.handle('cfg:set', guard(fromSettings, (_e, patch) => applyPatch(patch)));
   ipcMain.handle('press', guard(fromBar, (_e, p, i, seen) => {
     const b = config.get().custom[p]?.buttons[i];
     // 막대에 보이던 단추와 지금 설정의 단추가 같을 때만(설정을 막 바꾼 직후의 옛 클릭은 무시)
@@ -348,6 +425,10 @@ function registerIpc() {
   ipcMain.handle('claude-link:connect', linkCall(claudeLink.connect));
   ipcMain.handle('claude-link:disconnect', linkCall(claudeLink.disconnect));
   ipcMain.handle('providers:list', guard(fromSettings, () => ai.listProviders()));
+  ipcMain.handle('perm:status', guard(fromSettings, () => permStatus()));
+  ipcMain.on('perm:open', guard(fromSettings, (_e, kind) => { if (Object.hasOwn(PERM_PANES, kind)) shell.openExternal(PERM_PANES[kind]); }));
+  ipcMain.handle('cfg:export', guard(fromSettings, () => exportConfig()));
+  ipcMain.handle('cfg:import', guard(fromSettings, () => importConfig()));
   ipcMain.on('size', guard(fromBar, (_e, w, h) => resizeBar(w, h)));
   ipcMain.on('page', guard(fromBar, (_e, i) => { config.update({ page: i }); tickMusic(); }));
   ipcMain.on('settings', guard(fromBar, openSettings));
@@ -386,6 +467,7 @@ app.whenReady().then(() => {
   registerIpc();
   createBar();
   createTray();
+  welcome();
   // 저장한 키를 지금 못 쓰면(다른 앱이 잠시 사용 중) 이번엔 기본 키로 대신 — 설정 파일은 그대로 둠
   if (!registerHotkey('hotkey', config.get().hotkey)) registerHotkey('hotkey', config.DEFAULT_HOTKEY);
   if (!registerHotkey('hideHotkey', config.get().hideHotkey)) registerHotkey('hideHotkey', config.DEFAULT_HIDE_HOTKEY);

@@ -14,9 +14,11 @@ const DEFAULT_HIDE_HOTKEY = 'CommandOrControl+Alt+H';   // 막대 숨기기(화�
 const ALT_HIDE_HOTKEY = 'CommandOrControl+Alt+Shift+H';   // 통과를 ⌘⌥H로 쓰던 사람용
 const TIMER_PRESETS = [1, 3, 5, 10];   // 분
 // 기본 페이지에 넣을 수 있는 칸(설정에서 골라 켬)
-const ITEMS = ['clock', 'cpu', 'mem', 'temp', 'weather', 'pm', 'battery', 'disk', 'net', 'world', 'memo'];
+const ITEMS = ['clock', 'period', 'cpu', 'mem', 'temp', 'weather', 'pm', 'battery', 'disk', 'net', 'world', 'memo'];
 const DEFAULT_ITEMS = ['clock', 'cpu', 'mem', 'temp', 'weather', 'pm'];
 const DEFAULT_WORLD = { tz: 'Europe/London', name: '런던' };
+const MEMO_LINES = 5, MEMO_LEN = 60;   // 메모 여러 줄(차례로 보임)
+const MAX_BELLS = 12, DAYS = 5;   // 일과표: 교시 수 · 월~금
 
 const DEFAULTS = {
   mode: 'bar',            // bar = 가로 막대, pad = 아이패드처럼 큰 판
@@ -32,7 +34,9 @@ const DEFAULTS = {
   timer: { presets: TIMER_PRESETS, sound: true, focus: 25, rest: 5 },   // focus·rest = 뽀모도로 집중·쉼(분)
   items: DEFAULT_ITEMS,   // 기본 페이지에 켠 칸(순서대로)
   world: DEFAULT_WORLD,   // 세계 시계
-  memo: '',               // 메모 한 줄
+  memo: '',               // 메모(줄마다 하나, 여러 줄이면 차례로 보임)
+  school: { bells: [], subj: [] },   // 일과표: bells = [{label, start, end}](HH:MM), subj[교시][요일 0=월] = 과목
+  welcomed: false,        // 첫 실행 안내를 띄웠는지
   itemText: {},           // 기본 칸을 누르면 할 일 {clock: {type: text|key, value, enter}} (type이 없는 옛 설정은 글자)
   dock: { magnet: true, autoHide: false },   // 가장자리 자석 · 위·아래에 붙였을 때 자동 숨기기
   ver: 2,
@@ -93,6 +97,20 @@ function sanitizeCustom(list) {
   }));
 }
 
+const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
+/** 일과표: 시각이 맞고(시작 < 끝) 시간 순서대로인 교시만 */
+function sanitizeSchool(sc) {
+  const bells = [], subj = [];
+  (Array.isArray(sc?.bells) ? sc.bells : []).slice(0, MAX_BELLS).forEach((b, i) => {
+    if (!HHMM.test(b?.start) || !HHMM.test(b?.end) || b.start >= b.end) return;
+    if (bells.length && b.start < bells[bells.length - 1].end) return;   // 앞 교시와 겹치면 뺌
+    bells.push({ label: str(b.label, 10) || `${bells.length + 1}교시`, start: b.start, end: b.end });
+    const row = Array.isArray(sc?.subj?.[i]) ? sc.subj[i] : [];
+    subj.push(Array.from({ length: DAYS }, (_, d) => str(row[d], 20).trim()));
+  });
+  return { bells, subj };
+}
+
 /** 0.1.0의 '글자 단축키'(snippets·keys)를 내 단추 첫 페이지로 옮김 */
 function migrate(c) {
   if (!c.custom && Array.isArray(c.snippets)) {
@@ -137,7 +155,9 @@ function sanitize(input) {
   };
   out.items = Array.isArray(out.items) ? [...new Set(out.items.filter((k) => ITEMS.includes(k)))] : DEFAULT_ITEMS.slice();
   out.world = validTz(out.world?.tz) ? { tz: out.world.tz, name: str(out.world.name, 20) || out.world.tz } : DEFAULT_WORLD;
-  out.memo = str(out.memo, 60);
+  out.memo = String(out.memo ?? '').split('\n').map((l) => l.trim().slice(0, MEMO_LEN)).filter(Boolean).slice(0, MEMO_LINES).join('\n');
+  out.school = sanitizeSchool(out.school);
+  out.welcomed = !!out.welcomed;
   const it = out.itemText && typeof out.itemText === 'object' ? out.itemText : {};
   out.itemText = Object.fromEntries(ITEMS.filter((k) => it[k]?.value).map((k) => {
     const { type, value, enter } = sanitizeButton({ type: it[k].type === 'key' ? 'key' : 'text', value: it[k].value, enter: it[k].enter });
@@ -161,7 +181,18 @@ const file = () => path.join(app.getPath('userData'), 'config.json');
 let current = null;
 
 function load() {
-  try { current = sanitize(JSON.parse(fs.readFileSync(file(), 'utf8'))); } catch { current = sanitize({}); }
+  let text = null;
+  try { text = fs.readFileSync(file(), 'utf8'); } catch { /* 처음 켬 */ }
+  if (text === null) { current = sanitize({}); return current; }
+  try {
+    const raw = JSON.parse(text);
+    if (raw && typeof raw === 'object' && raw.welcomed === undefined) raw.welcomed = true;   // 전부터 쓰던 사람은 첫 안내를 안 띄움
+    current = sanitize(raw);
+  } catch {
+    // 깨진 설정 파일은 지우지 않고 옆에 남김(기본값으로 켠 뒤 저장하면 내 단추가 다 사라지니까)
+    try { fs.copyFileSync(file(), `${file()}.bad-${Date.now()}`, fs.constants.COPYFILE_EXCL); } catch { /* 남기지 못해도 켜기는 함 */ }
+    current = sanitize({ welcomed: true });
+  }
   return current;
 }
 

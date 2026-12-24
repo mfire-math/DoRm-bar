@@ -18,7 +18,7 @@
     setTimeout(() => tip.remove(), 1500);
   }
 
-  const ITEM_NAMES = { clock: '시계', cpu: 'CPU', mem: '메모리', temp: '온도', weather: '날씨', pm: '미세먼지', battery: '배터리', disk: '디스크', net: '인터넷 속도', world: '세계 시계', memo: '메모 한 줄' };
+  const ITEM_NAMES = { clock: '시계', period: '교시', cpu: 'CPU', mem: '메모리', temp: '온도', weather: '날씨', pm: '미세먼지', battery: '배터리', disk: '디스크', net: '인터넷 속도', world: '세계 시계', memo: '메모 한 줄' };
   const WORLD = [['Asia/Seoul', '서울'], ['Asia/Tokyo', '도쿄'], ['Asia/Shanghai', '베이징'], ['Asia/Singapore', '싱가포르'], ['Asia/Kolkata', '뉴델리'],
     ['Asia/Dubai', '두바이'], ['Europe/London', '런던'], ['Europe/Paris', '파리'], ['Europe/Berlin', '베를린'], ['America/New_York', '뉴욕'],
     ['America/Chicago', '시카고'], ['America/Los_Angeles', 'LA'], ['America/Sao_Paulo', '상파울루'], ['Australia/Sydney', '시드니'], ['Pacific/Auckland', '오클랜드']];
@@ -149,6 +149,8 @@
     $('claude5h').value = cfg.ai.claude5h ? cfg.ai.claude5h / 1e4 : '';
     $('claudeWeek').value = cfg.ai.claudeWeek ? cfg.ai.claudeWeek / 1e4 : '';
     renderProviders();
+    cleanCustom();
+    dirty.ai = false;
   }
 
   async function renderProviders() {
@@ -229,6 +231,7 @@
     $('pages').inert = true;   // 저장하며 페이지 번호가 바뀌니, 새 목록을 그릴 때까지 페이지 목록은 못 누르게
     try { await save({ ...window.ButtonEditor.collect($('customPages'), base), page: 0 }); } finally { $('pages').inert = false; renderPages(); }
     window.ButtonEditor.render($('customPages'), cfg.custom);   // 저장하며 걸러진 것(잘못된 주소 등)을 보여 줌
+    cleanCustom();
     flash(btn);
   }
 
@@ -250,11 +253,88 @@
   $('saveAi').addEventListener('click', async (e) => {
     const providers = [...document.querySelectorAll('#providers input:checked')].map((b) => b.value);
     await save({ ai: { claudeDirs: lines('claudeDirs'), codexDirs: lines('codexDirs'), jsonFiles: lines('jsonFiles'), providers, claude5h: man('claude5h'), claudeWeek: man('claudeWeek') } });
+    dirty.ai = false;
     flash(e.target);
   });
   $('openProviders').addEventListener('click', () => window.dorm.openProviders());
   window.addEventListener('focus', () => cfg && renderProviders());   // 폴더에 파일을 넣고 돌아오면 목록 새로
 
+  // ── 맥 권한 ──
+  async function showPerm() {
+    const st = await window.dorm.permStatus();
+    const allOn = !!st && st.accessibility && st.screen;
+    $('s-perm').hidden = !st || allOn;   // 꺼진 것이 있을 때만 맨 위에(다 켜졌으면 '기타'에 한 줄)
+    $('permOk').hidden = !allOn;
+    if (!st) return;
+    const line = (id, name, on) => { $(id).className = on ? 'on' : 'off'; $(id).textContent = `${on ? '✓' : '✗'} ${name} ${on ? '켜짐' : '꺼짐'}`; };
+    line('permAx', '손쉬운 사용(글자·단축키 단추)', st.accessibility);
+    line('permScreen', '화면 기록(📷 캡처)', st.screen);
+  }
+  $('openAx').addEventListener('click', () => window.dorm.openPerm('accessibility'));
+  $('openScreen').addEventListener('click', () => window.dorm.openPerm('screen'));
+  window.addEventListener('focus', showPerm);   // 시스템 설정에서 켜고 돌아오면 다시 확인
+  showPerm();
+
+  // ── 일과표 ──
+  let schoolDraft = null;   // 읽기로 만든 것(저장 전)
+  function drawSchool(sc) {
+    const t = $('schoolTable');
+    if (!sc?.bells.length) { t.replaceChildren(); return; }
+    const tr = (cells, tag) => { const r = document.createElement('tr'); r.append(...cells.map((c) => Object.assign(document.createElement(tag), { textContent: c }))); return r; };
+    t.replaceChildren(tr(['교시', '시각', ...window.School.DAY_NAMES], 'th'),
+      ...sc.bells.map((b, i) => tr([b.label, `${b.start}~${b.end}`, ...(sc.subj[i] || [])], 'td')));
+  }
+  $('schoolRead').addEventListener('click', () => {
+    const r = window.School.parse($('schoolPaste').value);
+    schoolDraft = r.bells.length ? r : null;
+    $('schoolSave').disabled = !schoolDraft;
+    $('schoolMsg').textContent = r.bells.length
+      ? `${r.bells.length}개 시각을 읽었어요${r.days ? ` · 요일 ${r.days}개의 과목도` : ' (요일 줄이 없어 과목은 비움)'}. 아래 표를 확인하고 '일과표 저장'을 누르세요.`
+      : '시각(예: 08:40~09:30)을 찾지 못했어요. 교시마다 시작~끝 시각이 있는 줄을 붙여넣어 주세요.';
+    drawSchool(schoolDraft || cfg.school);
+  });
+  $('schoolSave').addEventListener('click', async (e) => {
+    if (!schoolDraft) return;
+    await save({ school: { bells: schoolDraft.bells, subj: schoolDraft.subj } });
+    schoolDraft = null;
+    e.target.disabled = true;
+    $('schoolPaste').value = '';
+    $('schoolMsg').textContent = `저장했어요(${cfg.school.bells.length}개).${cfg.items.includes('period') ? '' : " 위 '기본 페이지에 보일 칸'에서 교시를 켜세요."}`;
+    drawSchool(cfg.school);
+  });
+  $('schoolClear').addEventListener('click', async () => {
+    if (!cfg.school.bells.length && !schoolDraft) return;
+    if (!window.confirm('저장한 일과표를 지울까요?')) return;
+    schoolDraft = null;
+    $('schoolSave').disabled = true;
+    await save({ school: { bells: [], subj: [] } });
+    $('schoolMsg').textContent = '지웠어요.';
+    drawSchool(cfg.school);
+  });
+
+  // ── 설정 옮기기 ──
+  $('exportCfg').addEventListener('click', async () => {
+    const r = await window.dorm.exportConfig();
+    $('cfgMsg').textContent = r.ok ? '내보냈어요.' : r.error ? `못 내보냈어요: ${r.error}` : '';
+  });
+  $('importCfg').addEventListener('click', async () => {
+    if (dirty.custom || dirty.ai) { if (!window.confirm('저장하지 않은 내 단추·AI 설정이 있어요. 가져오면 사라집니다. 계속할까요?')) return; }
+    const r = await window.dorm.importConfig();
+    if (r.ok) { cfg = await window.dorm.getConfig(); render(); renderOnce(); drawSchool(cfg.school); }
+    $('cfgMsg').textContent = r.ok ? '가져왔어요. 내 단추 내용을 확인해 주세요.' : r.error ? `못 가져왔어요: ${r.error}` : '';
+  });
+
+  // ── 저장 안 한 내 단추·AI: 창을 닫으면 물어봄 ──
+  const dirty = { custom: false, ai: false };
+  const watchDirty = (el, key) => ['input', 'change'].forEach((ev) => el.addEventListener(ev, () => { dirty[key] = true; }));
+  watchDirty($('s-custom'), 'custom');
+  watchDirty($('s-ai'), 'ai');
+  const customObs = new MutationObserver(() => { dirty.custom = true; });   // 단추 추가·삭제·순서 바꾸기
+  customObs.observe($('customPages'), { childList: true, subtree: true });
+  /** 저장·처음 그리기로 바뀐 것은 '안 저장'이 아님 */
+  const cleanCustom = () => { customObs.takeRecords(); dirty.custom = false; };
+  window.addEventListener('beforeunload', (e) => { if (dirty.custom || dirty.ai) { e.preventDefault(); e.returnValue = ''; } });
+
   window.dorm.onConfig((c) => { cfg = c; render(); });
-  window.dorm.getConfig().then((c) => { cfg = c; render(); renderOnce(); });
+  window.dorm.getConfig().then((c) => { cfg = c; render(); renderOnce(); drawSchool(cfg.school); });
 })();

@@ -82,9 +82,15 @@ window.ClassTimer = (() => {
     run(min * 60000);
     draw();
   }
-  function plusMinute() {
+  const MAX_MS = 180 * 60000;   // 휠·단추로 맞출 수 있는 최대(3시간)
+  /** step분 더하거나 빼기(0 밑으로는 안 내려감) */
+  function addMinutes(step) {
     stopRing();
-    if (t.running) t.dur += 60000; else t.left += 60000;
+    if (t.running) {
+      const left = remaining();
+      const next = Math.min(MAX_MS, Math.max(0, left + step * 60000));
+      t.dur += next - left;
+    } else t.left = Math.min(MAX_MS, Math.max(0, t.left + step * 60000));
     draw();
   }
   function toggle() {
@@ -109,7 +115,16 @@ window.ClassTimer = (() => {
   /** opts: {presets, sound}, onChange: 칩이 생기거나 사라질 때 막대 크기를 다시 맞추려고 */
   function init(onChange, goToTimer) {
     t.onChange = onChange;
-    $('timerPlus').addEventListener('click', plusMinute);
+    $('timerPlus').addEventListener('click', () => addMinutes(1));
+    $('timerMinus').addEventListener('click', () => addMinutes(-1));
+    // 남은 시간 위에서 휠: 위로 = +1분, 아래로 = −1분(페이지는 안 넘김)
+    let lastWheel = 0;
+    $('timerBig').addEventListener('wheel', (e) => {
+      e.stopPropagation();
+      if (Math.abs(e.deltaY) < 4 || Date.now() - lastWheel < 120) return;
+      lastWheel = Date.now();
+      addMinutes(e.deltaY < 0 ? 1 : -1);
+    }, { passive: true });
     $('timerToggle').addEventListener('click', toggle);
     $('timerReset').addEventListener('click', reset);
     $('pomodoro').addEventListener('click', () => start(t.focus, 'focus'));

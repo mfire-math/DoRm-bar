@@ -85,29 +85,32 @@ section[data-page=ai] { cursor: pointer; }
 .donut::before { content: ''; position: absolute; inset: 0; border-radius: 50%;
   background: conic-gradient(var(--c) calc(var(--p) * 1%), var(--line) 0);
   -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3.5px), #000 calc(100% - 3px)); }
-.rings { width: 32px; height: 32px; flex: none; }
-.rings circle { fill: none; stroke-width: 3; transform: rotate(-90deg); transform-origin: 18px 18px; }
-.rings .rmid { fill: var(--fg); font-size: 9.5px; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
+.rings { width: 28px; height: 28px; flex: none; display: block; }   /* 12-24 나란히 원: 하나에 지표 하나, 가운데 % */
+.rings circle { fill: none; stroke-width: 3.5; transform: rotate(-90deg); transform-origin: 18px 18px; }
+.rings .rmid { fill: var(--fg); font-size: 12px; font-weight: 700; text-anchor: middle; dominant-baseline: central; font-variant-numeric: tabular-nums; letter-spacing: -0.4px; }
+.rings .arc.h5 { stroke: var(--r-h5); } .rings .arc.week { stroke: var(--r-week); } .rings .arc.day { stroke: var(--r-day); }
+.rings .rmid.h5 { fill: var(--r-h5); } .rings .rmid.week { fill: var(--r-week); } .rings .rmid.day { fill: var(--r-day); }
+.rings .rmid.hi { fill: var(--warn); } .rings .rmid.bad { fill: var(--bad); }
+.rings .rmid.w3 { font-size: 9.5px; }
+.ring1 { display: inline-flex; flex-direction: column; align-items: center; }
+.ring1 .rl { display: none; font-style: normal; font-size: 11px; color: var(--fg); opacity: 0.8; }
+.rshort { font-size: 10px; font-weight: 700; opacity: 0.85; }
+body.pad .rings { width: 50px; height: 50px; }
+body.pad .ring1 .rl { display: block; }
+body.pad .rshort { display: none; }
+body.pad .ai-row { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 6px; }
+body.pad .ai-row .ai-name { width: 100%; text-align: center; }
 .ai-row .ai-name { display: none; }
 body.pad .ai-row .ai-name { display: inline; }
 .rings .arc { stroke-linecap: round; }
 .rings .trk { stroke: var(--line); }
-.rings .h5 { stroke: var(--r-h5); } .rings .week { stroke: var(--r-week); } .rings .day { stroke: var(--r-day); }
-.rings .trk.h5, .rings .trk.week, .rings .trk.day { stroke: var(--line); }
 .rings .arc.hi { stroke: var(--warn); }
 .rings .arc.bad { stroke: var(--bad); }
-.rnums { display: inline-flex; flex-direction: column; align-items: flex-end; font-size: 9.5px; line-height: 1.02; font-variant-numeric: tabular-nums; }   /* 막대: 세 숫자를 세로로 */
-.rnums b { margin: 0; }
-.rnums .gap::before { content: "\00a0"; }   /* 빠진 지표 자리(범례 줄 맞춤) */
-.rnums .h5 { color: var(--r-h5); } .rnums .week { color: var(--r-week); } .rnums .day { color: var(--r-day); }
 .rlegend { display: inline-flex; flex-direction: column; align-items: flex-end; font-size: 9px; line-height: 1.13; }
 .rlegend i { font-style: normal; font-weight: 600; }
 #aiList { display: inline-flex; align-items: center; }
 .rlegend .h5 { color: var(--r-h5); } .rlegend .week { color: var(--r-week); } .rlegend .day { color: var(--r-day); }
 body.pad .item.rlegend { grid-column: 1 / -1; flex-direction: row; justify-content: center; align-items: center; gap: 10px; font-size: 12px; border: 0; padding: 0; }
-.rnums .hi { color: var(--warn); }
-.rnums .bad { color: var(--bad); }
-body.pad .rnums { flex-direction: row; gap: 9px; }
 .donut.hi { --c: var(--warn); }
 .donut.full { --c: var(--bad); }
 
@@ -172,10 +175,9 @@ body.pad .page[data-page="music"] .key { font-size: 26px; padding: 10px; }
 body.pad .track { grid-column: 1 / 4; max-width: none; text-align: center; }
 body.pad #aiList { display: contents; }
 #customPages { display: contents; }
-body.pad .ai-row { flex-direction: column; align-items: stretch; }
-body.pad .ai-row { align-items: center; }
-body.pad .rings { width: 56px; height: 56px; }
-body.pad .rnums { font-size: 15px; }
 body.pad .donut { width: 54px; height: 54px; font-size: 16px; }
 body.pad .donut::before { -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 6.5px), #000 calc(100% - 6px)); }
 body.pad .page[data-page^="c"] .key { font-size: 15px; padding: 10px; white-space: normal; }
+.memo b { display: inline-block; vertical-align: bottom; white-space: nowrap; }
+.stack.period i { white-space: nowrap; }
+.stack.period.on b { color: var(--accent, #1f8f72); }

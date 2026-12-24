@@ -26,5 +26,9 @@ contextBridge.exposeInMainWorld('dorm', {
   hoverCtrl: (on) => ipcRenderer.send('hover-ctrl', on),
   collapse: (on) => ipcRenderer.send('collapse', on),
   onCollapsed: (fn) => ipcRenderer.on('collapsed', (_e, on) => fn(on)),
+  permStatus: () => ipcRenderer.invoke('perm:status'),
+  openPerm: (kind) => ipcRenderer.send('perm:open', kind),
+  exportConfig: () => ipcRenderer.invoke('cfg:export'),
+  importConfig: () => ipcRenderer.invoke('cfg:import'),
   platform: process.platform,
 });

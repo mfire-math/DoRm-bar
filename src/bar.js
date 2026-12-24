@@ -90,9 +90,51 @@
     const els = Object.fromEntries([...sec.querySelectorAll('[data-item]')].map((el) => [el.dataset.item, el]));
     Object.entries(els).forEach(([k, el]) => { el.dataset.off = String(!cfg.items.includes(k)); });
     cfg.items.forEach((k) => els[k] && sec.append(els[k]));
-    $('memo').textContent = cfg.memo;
-    $('memoBox').hidden = !cfg.memo;
+    memo.lines = cfg.memo ? cfg.memo.split('\n') : [];
+    memo.at = 0;
+    memo.since = Date.now();
+    $('memo').textContent = memo.lines[0] || '';
+    $('memo').style.minWidth = memoWidth(memo.lines);
+    $('memoBox').hidden = !memo.lines.length;
+    $('memoBox').dataset.info = memo.lines.length > 1 ? `메모 ${memo.lines.length}줄 · ${MEMO_SWAP_MS / 1000}초마다 바뀜` : '';
+    itemTip($('memoBox'));
     drawWorld();
+    drawPeriod();
+  }
+
+  // ── 메모 여러 줄: 차례로 보여 줌(칸 폭은 가장 긴 줄에 맞춰 막대가 들썩이지 않게) ──
+  const MEMO_SWAP_MS = 10000;
+  const memo = { lines: [], at: 0, since: 0 };
+  function memoWidth(lines) {
+    if (lines.length < 2) return '';
+    const ctx = document.createElement('canvas').getContext('2d');
+    const st = getComputedStyle($('memo'));
+    ctx.font = `${st.fontWeight} ${st.fontSize} ${st.fontFamily}`;
+    const max = parseFloat(st.fontSize) * 22;   // CSS의 최대 폭(22em)과 같게
+    return `${Math.ceil(Math.min(max, Math.max(...lines.map((l) => ctx.measureText(l).width))))}px`;
+  }
+  function swapMemo() {
+    if (memo.lines.length < 2 || Date.now() - memo.since < MEMO_SWAP_MS) return;
+    memo.at = (memo.at + 1) % memo.lines.length;
+    memo.since = Date.now();
+    $('memo').textContent = memo.lines[memo.at];
+  }
+
+  // ── 교시: 일과표로 지금 몇 교시·몇 분 남았는지 ──
+  let periodShape = '';
+  function drawPeriod() {
+    const box = $('periodBox');
+    const st = view.cfg && view.cfg.items.includes('period') ? window.School.now(view.cfg.school) : null;
+    box.hidden = !st;
+    if (st) {
+      $('periodLabel').textContent = st.label;
+      $('periodValue').textContent = st.value;
+      box.classList.toggle('on', st.on);
+      box.dataset.info = (view.cfg.school.bells || []).map((b) => `${b.label} ${b.start}~${b.end}`).join('\n');
+      itemTip(box);
+    }
+    const shape = st ? `${st.label}|${st.value.length}` : '';
+    if (shape !== periodShape) { periodShape = shape; fit(); }   // 글자 폭이 바뀔 때만 막대 크기를 다시 맞춤
   }
 
   function drawWeather(w) {
@@ -135,56 +177,54 @@
     return row;
   }
 
-  // 겹친 동그라미: 바깥 5시간 · 가운데 주간 · 안쪽 오늘 몫 여유(여유는 적을수록 위험)
-  const RING_R = { h5: 16, week: 12.4, day: 8.8 };   // 몇 개만 와도 자리는 종류대로
+  // 나란히 동그라미(12-24, 뮤즈 화면처럼): 5시간 · 주간 · 오늘 몫 여유를 작은 원으로 하나씩, 가운데에 %
+  const RING_ORDER = ['h5', 'week', 'day'];
+  const RING_LABEL = { h5: '5시간', week: '주간', day: '오늘몫' };
   function ringLevel(g) {
     const bad = g.left ? g.pct <= 0 : g.pct >= 100;
     const hi = g.left ? g.pct < 20 : g.pct >= 80;
     return bad ? ' bad' : hi ? ' hi' : '';
   }
-  function rings(list, short) {
-    const NS = 'http://www.w3.org/2000/svg';
+  function oneRing(g) {
+    const NS = 'http://www.w3.org/2000/svg', R = 14.5, C = 2 * Math.PI * R;
+    const box = document.createElement('span');
+    box.className = 'ring1';
     const svg = document.createElementNS(NS, 'svg');
     svg.setAttribute('viewBox', '0 0 36 36');
     svg.classList.add('rings');
-    list.forEach((g) => {
-      const r = RING_R[g.k] || 6;
-      const c = 2 * Math.PI * r;
-      for (const track of g.pct > 0 ? [true, false] : [true]) {   // 0%는 둥근 끝이 점으로 남지 않게 바탕만
-        const el = document.createElementNS(NS, 'circle');
-        el.setAttribute('cx', 18); el.setAttribute('cy', 18); el.setAttribute('r', r);
-        el.setAttribute('class', track ? `trk ${g.k}` : `arc ${g.k}${ringLevel(g)}`);
-        if (!track) el.setAttribute('stroke-dasharray', `${(c * g.pct) / 100} ${c}`);
-        svg.append(el);
-      }
-    });
+    for (const track of g.pct > 0 ? [true, false] : [true]) {   // 0%는 둥근 끝이 점으로 남지 않게 바탕만
+      const el = document.createElementNS(NS, 'circle');
+      el.setAttribute('cx', 18); el.setAttribute('cy', 18); el.setAttribute('r', R);
+      el.setAttribute('class', track ? 'trk' : `arc ${g.k}${ringLevel(g)}`);
+      if (!track) el.setAttribute('stroke-dasharray', `${(C * Math.min(100, g.pct)) / 100} ${C}`);
+      svg.append(el);
+    }
     const mid = document.createElementNS(NS, 'text');
     mid.setAttribute('x', 18); mid.setAttribute('y', 18);
-    mid.setAttribute('class', 'rmid');
-    mid.textContent = short;
+    mid.setAttribute('class', `rmid ${g.k}${ringLevel(g)}${Math.round(g.pct) >= 100 ? ' w3' : ''}`);   // 세 자리는 작게
+    mid.textContent = Number.isFinite(g.pct) ? Math.round(g.pct) : '–';
     svg.append(mid);
-    const nums = document.createElement('span');
-    nums.className = 'rnums';
-    // 범례(5시간·주간·오늘몫) 자리에 맞춰 늘 세 칸 — 빠진 지표는 빈칸
-    const byK = new Map(list.map((g) => [g.k, g]));
-    nums.append(...Object.keys(RING_R).map((k) => {
-      const n = document.createElement('b');
-      const g = byK.get(k);
-      n.className = g ? `${g.k}${ringLevel(g)}` : 'gap';
-      n.textContent = g ? Math.round(g.pct) : '';
-      return n;
-    }));
-    const tip = list.map((g) => `${g.name} ${Math.round(g.pct)}% ${g.left ? '남음' : '사용'}`).join(' · ');
+    const tip = `${g.name} ${Math.round(g.pct)}% ${g.left ? '남음' : '사용'}`;
     svg.append(Object.assign(document.createElementNS(NS, 'title'), { textContent: tip }));
-    nums.title = tip;
-    return [svg, nums];
+    const lb = document.createElement('i');
+    lb.className = 'rl';
+    lb.textContent = RING_LABEL[g.k] || g.name;
+    box.append(svg, lb);
+    return box;
+  }
+  function rings(list, short) {
+    const name = document.createElement('span');
+    name.className = 'rshort';
+    name.textContent = short;
+    const sorted = [...list].sort((x, y) => RING_ORDER.indexOf(x.k) - RING_ORDER.indexOf(y.k));
+    return [name, ...sorted.map(oneRing)];
   }
 
   /** 숫자 3개가 무엇인지 한 번만(같은 색으로): 5시간 · 주간 · 오늘 몫 여유 */
   function ringLegend() {
     const el = document.createElement('span');
     el.className = 'item rlegend';
-    el.title = '바깥 원부터: 5시간 사용 % · 주간(키미는 월간) 사용 % · 오늘 하루 몫 중 남은 %';
+    el.title = '왼쪽 원부터: 5시간 사용 % · 주간(키미는 월간) 사용 % · 오늘 하루 몫 중 남은 %';
     el.innerHTML = '<i class="h5">5시간</i><i class="week">주간</i><i class="day">오늘몫</i>';
     return el;
   }
@@ -335,6 +375,6 @@
   window.dorm.onCollapsed((on) => { document.body.classList.toggle('collapsed', on); if (!on) fit(); });
 
   drawClock();
-  setInterval(() => { drawClock(); drawWorld(); }, 1000);
+  setInterval(() => { drawClock(); drawWorld(); drawPeriod(); swapMemo(); }, 1000);
   watchBattery();
 })();

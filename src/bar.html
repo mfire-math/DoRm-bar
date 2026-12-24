@@ -15,6 +15,7 @@
     <section class="page" data-page="basic">
       <!-- 칸마다 data-item: 설정에서 켠 것만 그 순서대로 보임 -->
       <span class="item stack clock" data-item="clock"><b id="time">--:--</b><small id="date"></small></span>
+      <span class="item stack period" data-item="period" id="periodBox" hidden><i id="periodLabel"></i><b id="periodValue"></b></span>
       <span class="item stack" data-item="cpu"><i>CPU</i><b id="cpu">–</b></span>
       <span class="item stack" data-item="mem"><i>메모리</i><b id="mem">–</b></span>
       <span class="item stack" data-item="temp" id="tempBox" hidden><i>온도</i><b id="temp">–</b></span>
@@ -29,8 +30,9 @@
 
     <section class="page" data-page="timer">
       <span id="presets"></span>
+      <button class="key" id="timerMinus" title="1분 빼기">−1</button>
       <button class="key" id="timerPlus" title="1분 더">+1</button>
-      <span class="item timer-big"><b id="timerLeft">00:00</b></span>
+      <span class="item timer-big" id="timerBig" title="휠을 굴려 1분씩 맞추고 ▶"><b id="timerLeft">00:00</b></span>
       <button class="key" id="timerToggle" title="시작·멈춤">▶</button>
       <button class="key" id="timerReset" title="처음으로">⟲</button>
       <button class="key" id="pomodoro" title="뽀모도로: 집중 뒤 쉬는 시간이 저절로 이어짐">🍅</button>
@@ -62,6 +64,7 @@
       <span class="handle" title="끌어서 옮기기">⠿</span>
     </span>
   </div>
+  <script src="school.js"></script>
   <script src="timer.js"></script>
   <script src="bar.js"></script>
 </body>
