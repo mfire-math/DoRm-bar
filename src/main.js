@@ -322,10 +322,17 @@ function applyPatch(patch) {
   if (p.timer) p.timer = { ...before.timer, ...p.timer };   // 타이머·자리는 바뀐 칸만 옴
   if (p.dock) p.dock = { ...before.dock, ...p.dock };
   const changed = Object.keys(HOTKEY_ACTIONS).filter((n) => p[n] !== undefined && p[n] !== before[n]);
-  changed.forEach((n) => { if (!registerHotkey(n, p[n])) delete p[n]; });   // 등록돼야만 저장
+  // 바뀌는 단축키는 옛 키를 먼저 풀어 둠(두 단축키를 맞바꿔도 되게), 새 키가 안 되면 옛 키로 되돌림
+  const prevKeys = {};
+  changed.forEach((n) => { prevKeys[n] = activeKeys[n]; if (activeKeys[n]) globalShortcut.unregister(activeKeys[n]); delete activeKeys[n]; });
+  const restore = () => {   // 바뀐 단축키 모두 옛 키로
+    changed.forEach((n) => { if (activeKeys[n]) globalShortcut.unregister(activeKeys[n]); delete activeKeys[n]; });
+    changed.forEach((n) => { if (prevKeys[n]) registerHotkey(n, prevKeys[n]); });
+  };
+  if (!changed.every((n) => registerHotkey(n, p[n]))) { restore(); changed.forEach((n) => delete p[n]); }   // 하나라도 안 되면 함께 되돌림(하나만 사라지지 않게)
   let cfg;
   try { cfg = config.update(p); } catch (err) {
-    changed.forEach((n) => { if (p[n]) registerHotkey(n, before[n]); });   // 저장 실패 → 실제 단축키도 원래대로
+    restore();   // 저장 실패 → 실제 단축키도 원래대로
     throw err;
   }
   if (cfg.launchAtLogin !== before.launchAtLogin) app.setLoginItemSettings({ openAtLogin: cfg.launchAtLogin });
@@ -353,7 +360,7 @@ function permStatus() {
 
 // 다른 컴퓨터로 옮길 때 빼는 것: 자리·보던 페이지(화면마다 다름), 첫 안내, 켠 제공자(.js를 실행하니 그 컴퓨터에서 직접 켬)
 const NOT_EXPORTED = ['pos', 'page', 'welcomed'];
-const MAX_IMPORT_BYTES = 1024 * 1024;
+const MAX_IMPORT_BYTES = 5 * 1024 * 1024;   // 내보낸 파일이 이보다 커질 일은 거의 없음(단추 수백 개도 1~2MB)
 
 async function exportConfig() {
   const r = await dialog.showSaveDialog(state.settings, { title: '설정 내보내기', defaultPath: path.join(app.getPath('documents'), '도름막대-설정.json'), filters: [{ name: 'JSON', extensions: ['json'] }] });
@@ -370,9 +377,11 @@ async function importConfig() {
   try {
     if (fs.statSync(r.filePaths[0]).size > MAX_IMPORT_BYTES) throw new Error('파일이 너무 큽니다');
     const raw = JSON.parse(fs.readFileSync(r.filePaths[0], 'utf8'));
-    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('도름막대 설정 파일이 아닙니다');
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw) || typeof raw.dormBar !== 'string') throw new Error('도름막대에서 내보낸 설정 파일이 아닙니다');
     const patch = {};
-    Object.keys(config.get()).forEach((k) => { if (k in raw && !NOT_EXPORTED.includes(k)) patch[k] = raw[k]; });
+    const kind = (v) => (Array.isArray(v) ? 'array' : v === null ? 'null' : typeof v);
+    const now = config.get();
+    Object.keys(now).forEach((k) => { if (k in raw && !NOT_EXPORTED.includes(k) && kind(raw[k]) === kind(now[k])) patch[k] = raw[k]; });   // 모양이 다른 칸은 건너뜀
     if (patch.ai) patch.ai = { ...patch.ai, providers: config.get().ai.providers };   // 켠 제공자는 이 컴퓨터 것 그대로
     if (!Object.keys(patch).length) throw new Error('도름막대 설정 파일이 아닙니다');
     applyPatch({ ...patch, page: 0 });

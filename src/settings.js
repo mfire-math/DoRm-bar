@@ -320,7 +320,11 @@
   $('importCfg').addEventListener('click', async () => {
     if (dirty.custom || dirty.ai) { if (!window.confirm('저장하지 않은 내 단추·AI 설정이 있어요. 가져오면 사라집니다. 계속할까요?')) return; }
     const r = await window.dorm.importConfig();
-    if (r.ok) { cfg = await window.dorm.getConfig(); render(); renderOnce(); drawSchool(cfg.school); }
+    if (r.ok) {
+      cfg = await window.dorm.getConfig(); render(); renderOnce();
+      schoolDraft = null; $('schoolSave').disabled = true; $('schoolPaste').value = ''; $('schoolMsg').textContent = '';   // 읽어 둔 옛 일과표가 가져온 것을 덮지 않게
+      drawSchool(cfg.school);
+    }
     $('cfgMsg').textContent = r.ok ? '가져왔어요. 내 단추 내용을 확인해 주세요.' : r.error ? `못 가져왔어요: ${r.error}` : '';
   });
 

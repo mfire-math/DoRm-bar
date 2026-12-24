@@ -181,10 +181,11 @@ const file = () => path.join(app.getPath('userData'), 'config.json');
 let current = null;
 
 function load() {
-  let text = null;
-  try { text = fs.readFileSync(file(), 'utf8'); } catch { /* 처음 켬 */ }
-  if (text === null) { current = sanitize({}); return current; }
+  let text = null, readErr = null;
+  try { text = fs.readFileSync(file(), 'utf8'); } catch (e) { if (e.code !== 'ENOENT') readErr = e; }   // 없으면 처음 켬, 못 읽으면 아래 '깨진 설정'과 같이
+  if (text === null && !readErr) { current = sanitize({}); return current; }
   try {
+    if (readErr) throw readErr;
     const raw = JSON.parse(text);
     if (raw && typeof raw === 'object' && raw.welcomed === undefined) raw.welcomed = true;   // 전부터 쓰던 사람은 첫 안내를 안 띄움
     current = sanitize(raw);
